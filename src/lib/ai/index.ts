@@ -1,0 +1,42 @@
+import "server-only";
+import { createGeminiProvider } from "./gemini";
+import { createGroqProvider } from "./groq";
+import { AIError, type AIProvider, type ChatMessage, type GenerateOptions } from "./types";
+
+export * from "./types";
+
+/**
+ * The providers that have a key set, in order of preference.
+ * AI_PROVIDER picks the first one; the others are fallbacks when the
+ * free quota runs out. Keys stay on the server and never reach the browser.
+ */
+function configuredProviders(): AIProvider[] {
+  const all: Record<string, () => AIProvider | null> = {
+    gemini: () => (process.env.GEMINI_API_KEY ? createGeminiProvider(process.env.GEMINI_API_KEY) : null),
+    groq: () => (process.env.GROQ_API_KEY ? createGroqProvider(process.env.GROQ_API_KEY) : null),
+  };
+  const preferred = (process.env.AI_PROVIDER || "gemini").toLowerCase();
+  const order = [preferred, ...Object.keys(all).filter((k) => k !== preferred)];
+  return order.map((k) => all[k]?.()).filter((p): p is AIProvider => Boolean(p));
+}
+
+export function isAIConfigured() {
+  return configuredProviders().length > 0;
+}
+
+/** Sends messages to the preferred AI, falling back to the next one on a quota error. */
+export async function generate(messages: ChatMessage[], options?: GenerateOptions) {
+  const providers = configuredProviders();
+  if (!providers.length) throw new AIError("No AI provider configured", "none");
+
+  let lastError: unknown;
+  for (const provider of providers) {
+    try {
+      return await provider.generate(messages, options);
+    } catch (error) {
+      lastError = error;
+      if (!(error instanceof AIError && (error.isRateLimit || (error.status ?? 0) >= 500))) throw error;
+    }
+  }
+  throw lastError;
+}

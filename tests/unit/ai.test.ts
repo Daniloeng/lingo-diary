@@ -1,0 +1,170 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createGeminiProvider } from "@/lib/ai/gemini";
+import { createGroqProvider } from "@/lib/ai/groq";
+import { AIError, generate, isAIConfigured } from "@/lib/ai";
+
+const fetchMock = vi.fn();
+
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+}
+
+const geminiOk = (text: string) => jsonResponse({ candidates: [{ content: { parts: [{ text }] } }] });
+const groqOk = (text: string) => jsonResponse({ choices: [{ message: { content: text } }] });
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  fetchMock.mockReset();
+});
+
+const messages = [
+  { role: "system" as const, content: "You are a teacher." },
+  { role: "user" as const, content: "Hi" },
+  { role: "assistant" as const, content: "Hello!" },
+  { role: "user" as const, content: "Correct: I go yesterday" },
+];
+
+describe("Gemini provider", () => {
+  it("sends the system prompt apart and maps roles", async () => {
+    fetchMock.mockResolvedValue(geminiOk("I went yesterday"));
+    const result = await createGeminiProvider("key", "gemini-test").generate(messages, {
+      temperature: 0.1,
+      maxTokens: 50,
+      json: true,
+    });
+
+    expect(result).toEqual({ text: "I went yesterday", provider: "gemini", model: "gemini-test" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toContain("models/gemini-test:generateContent");
+    expect(init.headers["x-goog-api-key"]).toBe("key");
+    const body = JSON.parse(init.body);
+    expect(body.systemInstruction.parts[0].text).toBe("You are a teacher.");
+    expect(body.contents.map((c: { role: string }) => c.role)).toEqual(["user", "model", "user"]);
+    expect(body.generationConfig).toEqual({ temperature: 0.1, maxOutputTokens: 50, responseMimeType: "application/json" });
+  });
+
+  it("uses defaults and works without a system prompt", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]);
+    expect(result.text).toBe("");
+    expect(result.model).toBe("gemini-2.5-flash");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.systemInstruction).toBeUndefined();
+    expect(body.generationConfig).toEqual({ temperature: 0.4, maxOutputTokens: 1024 });
+  });
+
+  it("joins parts and tolerates parts without text", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ candidates: [{ content: { parts: [{ text: "a" }, {}, { text: "b" }] } }] }));
+    const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]);
+    expect(result.text).toBe("ab");
+  });
+
+  it("throws an AIError with the status", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, 429));
+    const error = await createGeminiProvider("key").generate(messages).catch((e) => e);
+    expect(error).toBeInstanceOf(AIError);
+    expect(error.status).toBe(429);
+    expect(error.isRateLimit).toBe(true);
+    expect(error.provider).toBe("gemini");
+  });
+});
+
+describe("Groq provider", () => {
+  it("sends an OpenAI-style request", async () => {
+    fetchMock.mockResolvedValue(groqOk("ok"));
+    const result = await createGroqProvider("gk", "llama-test").generate(messages, { json: true, temperature: 0, maxTokens: 10 });
+    expect(result).toEqual({ text: "ok", provider: "groq", model: "llama-test" });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    expect(init.headers.Authorization).toBe("Bearer gk");
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({ model: "llama-test", temperature: 0, max_tokens: 10, response_format: { type: "json_object" } });
+    expect(body.messages).toHaveLength(4);
+  });
+
+  it("uses defaults and an empty answer", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    const result = await createGroqProvider("gk").generate([{ role: "user", content: "x" }]);
+    expect(result.text).toBe("");
+    expect(result.model).toBe("llama-3.3-70b-versatile");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.response_format).toBeUndefined();
+    expect(body.temperature).toBe(0.4);
+  });
+
+  it("throws an AIError on failure", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({}, 401));
+    const error = await createGroqProvider("gk").generate(messages).catch((e) => e);
+    expect(error).toBeInstanceOf(AIError);
+    expect(error.isRateLimit).toBe(false);
+  });
+});
+
+describe("generate()", () => {
+  it("reports when no provider is configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
+    expect(isAIConfigured()).toBe(false);
+    await expect(generate(messages)).rejects.toThrow("No AI provider configured");
+  });
+
+  it("uses Gemini first by default", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "");
+    fetchMock.mockResolvedValue(geminiOk("from gemini"));
+    expect(isAIConfigured()).toBe(true);
+    expect((await generate(messages)).provider).toBe("gemini");
+  });
+
+  it("honours AI_PROVIDER", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "GROQ");
+    fetchMock.mockResolvedValue(groqOk("from groq"));
+    expect((await generate(messages)).provider).toBe("groq");
+  });
+
+  it("falls back to the next provider when the free quota runs out", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 429)).mockResolvedValueOnce(groqOk("backup"));
+    const result = await generate(messages);
+    expect(result).toMatchObject({ provider: "groq", text: "backup" });
+  });
+
+  it("falls back on a server error too", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 503)).mockResolvedValueOnce(groqOk("backup"));
+    expect((await generate(messages)).provider).toBe("groq");
+  });
+
+  it("does not hide other errors", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 400));
+    await expect(generate(messages)).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws the last error when every provider fails", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    fetchMock.mockResolvedValue(jsonResponse({}, 429));
+    await expect(generate(messages)).rejects.toMatchObject({ provider: "groq", status: 429 });
+  });
+
+  it("rethrows network errors", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "");
+    fetchMock.mockRejectedValue(new TypeError("network down"));
+    await expect(generate(messages)).rejects.toThrow("network down");
+  });
+});
