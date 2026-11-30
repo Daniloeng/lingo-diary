@@ -30,6 +30,7 @@ export function DiaryEditor({ date, entry }: { date: string; entry: DiaryEntry |
     setStatus({ kind: "saving" });
     try {
       await api("/api/diary", { method: "PUT", body: { date, content } });
+      if (feedback && content !== entry?.content) setFeedback(null);
       setStatus({ kind: "saved" });
       router.refresh();
     } catch (error) {

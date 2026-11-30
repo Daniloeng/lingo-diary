@@ -10,10 +10,18 @@ export async function PUT(request: Request) {
   if (!body || !isIsoDate(body.date) || typeof body.content !== "string") return jsonError(400, "invalid_body");
   if (body.content.length > MAX_DIARY_LENGTH) return jsonError(413, "too_long");
 
+  // A correction is only kept while the text it corrected is unchanged.
+  const { data: previous } = await auth.supabase
+    .from("diary_entries")
+    .select("content")
+    .eq("entry_date", body.date)
+    .maybeSingle();
+  const changed = previous?.content !== body.content;
+
   const { data, error } = await auth.supabase
     .from("diary_entries")
     .upsert(
-      { user_id: auth.user.id, entry_date: body.date, content: body.content },
+      { user_id: auth.user.id, entry_date: body.date, content: body.content, ...(changed ? { feedback: null } : {}) },
       { onConflict: "user_id,entry_date" },
     )
     .select("id, entry_date, content, feedback, updated_at")

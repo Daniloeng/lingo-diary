@@ -104,6 +104,16 @@ describe("DiaryEditor", () => {
     expect(JSON.parse(fetch.mock.calls[1][1]!.body as string)).toEqual({ term: "commute", translation: "trajeto", source: "diary" });
   });
 
+  it("hides an old correction once the edited text is saved", async () => {
+    mockFetch({ "PUT /api/diary": () => ({ json: {} }) });
+    renderWithPrefs(<DiaryEditor date="2026-11-30" entry={{ id: "1", entry_date: "2026-11-30", content: "I go.", feedback: FEEDBACK }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Salvar página" }));
+    expect(screen.getByText("Correção da IA")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox"), " Bye.");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar página" }));
+    await waitFor(() => expect(screen.queryByText("Correção da IA")).not.toBeInTheDocument());
+  });
+
   it("praises a page without mistakes and hides empty word lists", () => {
     renderWithPrefs(
       <DiaryEditor

@@ -76,8 +76,13 @@ describe("diary", () => {
     expect(first.status).toBe(200);
     expect(await first.json()).toMatchObject({ entry_date: "2026-11-30", content: "Hello", feedback: null });
 
+    mock.state.tables.diary_entries[0].feedback = { corrected: "Hello" };
+    await PUT(req("PUT", { date: "2026-11-30", content: "Hello" }));
+    expect(mock.state.tables.diary_entries[0].feedback).toEqual({ corrected: "Hello" });
+    // Changing the text drops the old correction.
     await PUT(req("PUT", { date: "2026-11-30", content: "Hello again" }));
     expect(mock.state.tables.diary_entries).toHaveLength(1);
+    expect(mock.state.tables.diary_entries[0].feedback).toBeNull();
     expect(mock.state.tables.diary_entries[0]).toMatchObject({ user_id: user.id, content: "Hello again" });
   });
 
@@ -145,7 +150,7 @@ describe("diary", () => {
 describe("vocabulary", () => {
   it("adds, lists, updates and deletes the user's words only", async () => {
     const other = mock.addUser({ email: "bia@example.com" });
-    mock.state.tables.vocabulary.push({ id: "other-word", user_id: other.id, term: "secret", created_at: "2026-01-01" });
+    mock.state.tables.vocabulary.push({ id: "0b9c1a1e-1111-4222-8333-444455556666", user_id: other.id, term: "secret", created_at: "2026-01-01" });
     await signIn();
     const route = await import("@/app/api/vocabulary/route");
     const one = await import("@/app/api/vocabulary/[id]/route");
@@ -164,8 +169,9 @@ describe("vocabulary", () => {
     const gone = await one.DELETE(req("DELETE"), { params: Promise.resolve({ id: word.id }) });
     expect(gone.status).toBe(204);
     // Someone else's word is not touched.
-    await one.DELETE(req("DELETE"), { params: Promise.resolve({ id: "other-word" }) });
-    expect(mock.state.tables.vocabulary.map((w) => w.id)).toEqual(["other-word"]);
+    await one.DELETE(req("DELETE"), { params: Promise.resolve({ id: "0b9c1a1e-1111-4222-8333-444455556666" }) });
+    expect(mock.state.tables.vocabulary.map((w) => w.id)).toEqual(["0b9c1a1e-1111-4222-8333-444455556666"]);
+    expect((await one.DELETE(req("DELETE"), { params: Promise.resolve({ id: "x" }) })).status).toBe(404);
   });
 
   it("needs a term", async () => {
