@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
@@ -144,7 +145,9 @@ export function ProfileForm({
             {t.saveError}
           </div>
         )}
-        <div className="small muted">{t.placementSoon}</div>
+        <Link href="/nivelamento" className="link-btn small">
+          {t.placement}: {t.placementSub.toLowerCase()}
+        </Link>
       </div>
 
       <div className="sync-note">

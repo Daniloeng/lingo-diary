@@ -1037,3 +1037,131 @@ a.chip.active {
   background: var(--warn-soft);
   color: var(--warn);
 }
+
+/* ---------- Phase 4: flashcards, progress, placement ---------- */
+
+.flashcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 220px;
+  justify-content: center;
+  text-align: center;
+}
+
+.flash-term {
+  font-family: var(--font-head);
+  font-size: 30px;
+}
+
+.flash-translation {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.grade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.grade-grid .btn {
+  padding: 0 6px;
+  font-size: 14px;
+}
+
+.grade-again {
+  color: var(--warn);
+}
+
+.grade-easy {
+  color: var(--ok);
+}
+
+.week-chart {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 140px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+}
+
+.week-chart li {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.week-bar {
+  width: 100%;
+  max-width: 28px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--surface-2);
+}
+
+.week-bar.met {
+  background: var(--accent);
+}
+
+.week-count,
+.week-day {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.totals dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.totals dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.progress-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.placement-q {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.option-btn {
+  justify-content: flex-start;
+}
+
+.placement-level {
+  font-size: 48px;
+  color: var(--accent);
+}
+
+a.stat {
+  text-decoration: none;
+}

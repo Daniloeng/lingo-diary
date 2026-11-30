@@ -4,6 +4,7 @@ import { isAIConfigured } from "@/lib/ai";
 import { summarizeConversation } from "@/lib/ai/features";
 import { jsonError, parseConversation, parseTopic, profileLevel, readJson, requireUser } from "@/lib/api";
 import { LANG_COOKIE, parseLocale } from "@/lib/prefs";
+import { logActivity } from "@/lib/progress-server";
 
 /** Ends a conversation: the AI sums it up with corrections, and it is saved. */
 export async function POST(request: Request) {
@@ -31,5 +32,6 @@ export async function POST(request: Request) {
     .select("id")
     .single();
   if (error) return jsonError(500, "save_failed");
+  await logActivity(auth.supabase, auth.user.id, "conversation", data.id);
   return NextResponse.json(data, { status: 201 });
 }
