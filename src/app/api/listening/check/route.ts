@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { findListeningItem } from "@/content/listening";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { evaluateComprehension } from "@/lib/ai/features";
 import { jsonError, readJson, requireUser } from "@/lib/api";
 import { checkDictation } from "@/lib/listening";
@@ -37,7 +37,8 @@ export async function POST(request: Request) {
       const feedback = await evaluateComprehension(item.text, answer, item.level, locale);
       result = { feedback };
       score = feedback.score;
-    } catch {
+    } catch (error) {
+      logAIFailure("listening/check", error);
       result = { feedback: null, error: "ai_failed" };
       score = null;
     }

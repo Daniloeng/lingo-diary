@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { generateReading } from "@/lib/ai/features";
 import { jsonError, readJson, requireUser } from "@/lib/api";
 import { isLevel } from "@/lib/prefs";
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   let reading;
   try {
     reading = await generateReading(body.level, kind, topic);
-  } catch {
+  } catch (error) {
+    logAIFailure("readings/generate", error);
     return jsonError(502, "ai_failed");
   }
 

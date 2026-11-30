@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { lookupWordWithAI } from "@/lib/ai/features";
 import { jsonError, readJson, requireUser } from "@/lib/api";
 import { lookupWordFree } from "@/lib/dictionary";
@@ -20,7 +20,8 @@ export async function POST(request: Request) {
   if (isAIConfigured()) {
     try {
       return NextResponse.json(await lookupWordWithAI(word, sentence, locale));
-    } catch {
+    } catch (error) {
+      logAIFailure("lookup", error);
       // Falls through to the free dictionary.
     }
   }

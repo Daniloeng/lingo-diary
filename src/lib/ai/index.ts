@@ -35,8 +35,14 @@ export async function generate(messages: ChatMessage[], options?: GenerateOption
       return await provider.generate(messages, options);
     } catch (error) {
       lastError = error;
+      console.error(`[ai] ${provider.name} failed:`, error instanceof Error ? error.message : error);
       if (!(error instanceof AIError && (error.isRateLimit || (error.status ?? 0) >= 500))) throw error;
     }
   }
   throw lastError;
+}
+
+/** Writes why an AI feature failed to the server logs (Vercel > Logs). Never logs keys. */
+export function logAIFailure(feature: string, error: unknown) {
+  console.error(`[ai] ${feature} failed:`, error instanceof Error ? error.message : error);
 }

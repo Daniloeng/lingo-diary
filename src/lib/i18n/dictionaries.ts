@@ -59,6 +59,11 @@ const pt = {
   // Profile
   uiLang: "Idioma do app",
   themeLabel: "Tema",
+  voiceLabel: "Voz da leitura em inglês",
+  voiceAuto: "Automática (a mais natural disponível)",
+  voiceTry: "Ouvir exemplo",
+  voiceHelp: "As vozes vêm do seu navegador e aparelho. As marcadas como Natural, Neural, Premium ou Enhanced costumam soar melhor.",
+  voiceNone: "Este navegador não tem vozes em inglês.",
   light: "Claro",
   dark: "Escuro",
   studyLevel: "Nível de estudo",
@@ -295,6 +300,11 @@ const en: Dictionary = {
 
   uiLang: "App language",
   themeLabel: "Theme",
+  voiceLabel: "English reading voice",
+  voiceAuto: "Automatic (most natural available)",
+  voiceTry: "Play sample",
+  voiceHelp: "Voices come from your browser and device. Ones marked Natural, Neural, Premium or Enhanced usually sound best.",
+  voiceNone: "This browser has no English voices.",
   light: "Light",
   dark: "Dark",
   studyLevel: "Study level",

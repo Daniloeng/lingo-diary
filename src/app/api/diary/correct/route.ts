@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { correctDiary } from "@/lib/ai/features";
 import { isIsoDate, jsonError, MAX_DIARY_LENGTH, readJson, requireUser } from "@/lib/api";
 import { LANG_COOKIE, isLevel, parseLocale } from "@/lib/prefs";
@@ -24,7 +24,8 @@ export async function POST(request: Request) {
   let feedback;
   try {
     feedback = await correctDiary(body.content, isLevel(profile?.level) ? profile.level : null, locale);
-  } catch {
+  } catch (error) {
+    logAIFailure("diary/correct", error);
     return jsonError(502, "ai_failed");
   }
 
