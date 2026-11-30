@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "@/app/(app)/layout";
 import HomePage from "@/app/(app)/page";
 import ConversaPage from "@/app/(app)/conversa/page";
-import DiarioPage from "@/app/(app)/diario/page";
-import LeiturasPage from "@/app/(app)/leituras/page";
 import ListeningPage from "@/app/(app)/listening/page";
 import ProfilePage from "@/app/(app)/perfil/page";
 import RootLayout, { metadata, viewport } from "@/app/layout";
@@ -34,12 +32,18 @@ vi.mock("next/font/google", () => ({
   Space_Grotesk: () => ({ variable: "font-display" }),
 }));
 vi.mock("@/lib/profile", () => ({ getSession: async () => session.current }));
+const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]> }));
+vi.mock("@/lib/supabase/server", async () => {
+  const { fakeSupabase } = await import("../mocks/query");
+  return { createClient: async () => fakeSupabase(db.tables) };
+});
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({ from: () => ({ update: () => ({ eq: async () => ({ error: null }) }) }) }),
 }));
 
 
 beforeEach(() => {
+  db.tables = {};
   cookies.current = {};
   session.current.profile.level = null;
 });
@@ -102,16 +106,21 @@ describe("signed-in pages", () => {
     renderWithPrefs(await HomePage());
     expect(screen.getByText("Comece escolhendo o seu nível")).toBeInTheDocument();
     expect(screen.getByText("Escolha seu nível")).toBeInTheDocument();
-    expect(screen.getAllByText("Em breve")).toHaveLength(5);
+    // Diary and Reading are live; Listening and Conversation come in phase 3.
+    expect(screen.getAllByText("Novo")).toHaveLength(2);
+    expect(screen.getAllByText("Em breve")).toHaveLength(3);
     expect(screen.getByRole("link", { name: /Diário/ })).toHaveAttribute("href", "/diario");
+    expect(screen.getByRole("link", { name: /Vocabulário/ })).toHaveTextContent("0 palavras");
   });
 
   it("home shows the chosen level", async () => {
     session.current.profile.level = "B1";
     cookies.current = { "ld-lang": "en" };
+    db.tables = { vocabulary: [{ id: "w1" }] };
     renderWithPrefs(await HomePage(), { locale: "en" });
     expect(screen.getByText("B1")).toBeInTheDocument();
     expect(screen.getByText("Change level")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Vocabulary/ })).toHaveTextContent("1 word");
     expect(screen.queryByText("Start by choosing your level")).not.toBeInTheDocument();
   });
 
@@ -129,8 +138,6 @@ describe("signed-in pages", () => {
   });
 
   it.each([
-    ["diário", DiarioPage, "Escreva ou fale sobre o seu dia", "próxima etapa"],
-    ["leituras", LeiturasPage, "Textos, artigos e livros por nível", "próxima etapa"],
     ["listening", ListeningPage, "Ouça e diga o que entendeu", "etapa 3"],
     ["conversa", ConversaPage, "Converse com a IA sobre um tema", "etapa 3"],
   ])("%s says it is coming soon", async (_n, Page, sub, phase) => {

@@ -9,7 +9,7 @@ Tudo roda em planos gratuitos: **Vercel** (hospedagem), **Supabase** (login e ba
 | Fase | Conteúdo | Status |
 | --- | --- | --- |
 | 1 | Base: login (e-mail e Google), PT/EN, Light/Dark, Início, Perfil com nível, PWA, deploy | ✅ |
-| 2 | Diário (texto e voz) + Leituras por nível + vocabulário pessoal | ⏳ |
+| 2 | Diário (texto e voz) + Leituras por nível + vocabulário pessoal | ✅ |
 | 3 | Listening (ditado e compreensão) + Conversa com a IA | ⏳ |
 | 4 | Flashcards com repetição espaçada, progresso, meta diária, teste de nivelamento | ⏳ |
 
@@ -26,7 +26,8 @@ Tudo roda em planos gratuitos: **Vercel** (hospedagem), **Supabase** (login e ba
 ```
 src/
   app/
-    (app)/            telas com login: Início, Perfil, Diário, Leituras, Listening, Conversa
+    (app)/            telas com login: Início, Perfil, Diário, Leituras, Vocabulário, Listening, Conversa
+    api/              diário, correção pela IA, vocabulário, tradução de palavras, leituras geradas
     login/            entrar e criar conta
     auth/callback/    retorno do Google e do link de confirmação de e-mail
     auth/signout/     sair
@@ -37,9 +38,11 @@ src/
   lib/
     i18n/             textos em PT e EN
     supabase/         clientes do Supabase (navegador, servidor e proxy)
-    ai/               camada de IA (usada a partir da Fase 2)
+    ai/               camada de IA e os pedidos do app (corrigir diário, explicar palavra, gerar leitura)
+    client/           microfone e leitura em voz alta (Web Speech API) e chamadas à API
+  content/            biblioteca de leituras por nível e sugestões de tema do diário
   proxy.ts            renova a sessão e protege as telas com login
-supabase/migrations/  SQL do banco (tabela de perfis)
+supabase/migrations/  SQL do banco (perfis; diário, vocabulário e leituras geradas)
 ```
 
 Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. Ao entrar em outro aparelho, as escolhas da conta são aplicadas.
@@ -49,7 +52,7 @@ Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. Ao entrar 
 ### 1. Supabase
 
 1. Crie uma conta em [supabase.com](https://supabase.com) e clique em **New project** (plano Free). Guarde a senha do banco.
-2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**.
+2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**. Repita com [`0002_diary_vocabulary_readings.sql`](supabase/migrations/0002_diary_vocabulary_readings.sql).
 3. Em **Project Settings > API** (ou **Connect**), copie:
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public** (ou **publishable**) key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -91,7 +94,8 @@ Abra o endereço da Vercel no celular e entre na conta.
 ## Observações
 
 - **Confirmação de e-mail**: o Supabase envia um link ao criar conta por e-mail. O plano gratuito tem um limite baixo de e-mails por hora; para testes, dá para desligar em **Authentication > Sign In / Providers > Email > Confirm email**.
-- **IA (Fase 2 em diante)**: crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) e/ou no [Groq](https://console.groq.com) (`GROQ_API_KEY`). As chaves ficam só no servidor.
+- **IA (Fase 2 em diante)**: crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) e/ou no [Groq](https://console.groq.com) (`GROQ_API_KEY`) e coloque nas variáveis de ambiente da Vercel. As chaves ficam só no servidor. Sem chave, o app funciona, mas a correção do diário e a geração de leituras ficam desligadas, e a tradução ao tocar numa palavra usa o dicionário gratuito (só definição em inglês).
+- **Microfone e voz**: o diário usa o reconhecimento de voz do navegador (Chrome no Android e no computador, Safari no iPhone). A leitura em voz alta usa as vozes do próprio aparelho.
 
 ## Testes
 
@@ -101,10 +105,10 @@ Regra do projeto: **cobertura mínima de 80%** (linhas, comandos, funções e ra
 | --- | --- | --- | --- |
 | Unitários | `tests/unit` | Vitest + Testing Library | textos PT/EN, preferências, componentes, telas, camada de IA |
 | API | `tests/api` | Vitest | rotas `/auth/callback`, `/auth/signout`, manifesto, proxy |
-| Integração | `tests/integration` | Vitest + Supabase falso em memória | clientes reais do Supabase: cadastro, login, sessão, perfil, Google |
+| Integração | `tests/integration` | Vitest + Supabase falso em memória | clientes reais do Supabase: cadastro, login, sessão, perfil, Google; rotas `/api` do diário, vocabulário, tradução e leituras com IA falsa |
 | E2E | `tests/e2e` | Playwright (celular e computador) | o app de verdade no navegador, de ponta a ponta |
 
-Os testes não usam o seu Supabase: `tests/mocks/supabase-mock.mjs` imita o login e a tabela de perfis em memória.
+Os testes não usam o seu Supabase nem a sua chave de IA: `tests/mocks/supabase-mock.mjs` imita em memória o login, as tabelas, a API do Gemini e o dicionário gratuito.
 
 ```bash
 npm test                 # unitários, API e integração

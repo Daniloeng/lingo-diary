@@ -1,6 +1,9 @@
 import type { IconName } from "./Icon";
 
-/** Study areas. They are built in the next phases of the plan. */
+/** Phase of the plan that is live. Modules from later phases show "Coming soon". */
+export const CURRENT_PHASE = 2;
+
+/** Study areas, in the order of the bottom navigation. */
 export const MODULES = [
   { key: "diary", sub: "diarySub", href: "/diario", icon: "diary", phase: 2 },
   { key: "read", sub: "readSub", href: "/leituras", icon: "read", phase: 2 },

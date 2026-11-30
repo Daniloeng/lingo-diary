@@ -88,6 +88,16 @@ describe("AppHeader", () => {
     expect(screen.getByRole("link", { name: "Profile" })).toHaveTextContent("?");
   });
 
+  it.each([
+    ["/vocabulario", "Vocabulário", "/"],
+    ["/leituras/a1-my-morning", "Leituras", "/leituras"],
+  ])("gives %s a title and a back link", (path, title, back) => {
+    nav.pathname = path;
+    renderWithPrefs(<AppHeader name="Ana" />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(screen.getByRole("link", { name: "Voltar" })).toHaveAttribute("href", back);
+  });
+
   it("names the study area", () => {
     nav.pathname = "/conversa";
     renderWithPrefs(<AppHeader name="Ana" />);

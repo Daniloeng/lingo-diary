@@ -682,3 +682,263 @@ h3 {
   border-radius: 6px;
   background: var(--surface-2);
 }
+
+/* ---------- Phase 2: diary, reading, vocabulary ---------- */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.bar > .btn {
+  flex: 1 1 140px;
+}
+
+.diary-date {
+  justify-content: space-between;
+}
+
+.badge-new {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pill-btn {
+  gap: 6px;
+}
+
+.pill-btn.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.pill-btn.recording {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.pill-btn:disabled {
+  cursor: default;
+}
+
+.prompt-card {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+.prompt-card p {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.diary-text {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.diary-text:focus,
+.field select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.field select {
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.corrected {
+  margin: 6px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.corrections,
+.word-list,
+.list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.corrections li {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.corrections del {
+  color: var(--warn);
+}
+
+.corrections ins {
+  color: var(--ok);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.word-list li,
+.list-item,
+.vocab-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.list-item {
+  text-decoration: none;
+}
+
+.vocab-item {
+  align-items: flex-start;
+}
+
+.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+a.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  text-decoration: none;
+}
+
+a.chip.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.segmented.tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.segmented.tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.segmented.tabs a.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.reader h2 {
+  margin: 6px 0 12px;
+  font-family: var(--font-head);
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.reader p {
+  font-size: 18px;
+  line-height: 1.75;
+  margin: 14px 0 0;
+}
+
+.word {
+  display: inline;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.word:hover,
+.word.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.word-sheet {
+  position: sticky;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow);
+}
+
+.word-sheet p {
+  margin: 0;
+}
+
+.question {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.question legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.question p {
+  margin: 0;
+}

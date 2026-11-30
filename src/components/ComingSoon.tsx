@@ -13,7 +13,7 @@ export async function ComingSoon({ module }: { module: (typeof MODULES)[number][
       </div>
       <h2>{t.comingTitle}</h2>
       <p>{t[m.sub]}.</p>
-      <p>{m.phase === 2 ? t.comingPhase2 : t.comingPhase3}</p>
+      <p>{t.comingPhase3}</p>
       <Link href="/" className="btn">
         {t.backHome}
       </Link>

@@ -7,14 +7,29 @@ import { LangToggle, ThemeToggle } from "./PrefToggles";
 import { usePrefs } from "./PrefsProvider";
 import { MODULES } from "./modules";
 
+/** Where the back arrow goes on pages that are not in the bottom navigation. */
+function backHref(pathname: string) {
+  if (pathname.startsWith("/perfil") || pathname.startsWith("/vocabulario")) return "/";
+  if (/^\/leituras\/.+/.test(pathname)) return "/leituras";
+  return null;
+}
+
 export function AppHeader({ name }: { name: string }) {
   const pathname = usePathname();
   const { t, locale } = usePrefs();
 
   const isHome = pathname === "/";
-  const isProfile = pathname.startsWith("/perfil");
+  const back = backHref(pathname);
   const mod = MODULES.find((m) => pathname.startsWith(m.href));
-  const title = isHome ? t.hello(name) : isProfile ? t.profile : mod ? t[mod.key] : t.appName;
+  const title = isHome
+    ? t.hello(name)
+    : pathname.startsWith("/perfil")
+      ? t.profile
+      : pathname.startsWith("/vocabulario")
+        ? t.vocab
+        : mod
+          ? t[mod.key]
+          : t.appName;
   const initial = (name || "?").trim().charAt(0).toUpperCase();
   const dateLine = new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
     weekday: "long",
@@ -24,8 +39,8 @@ export function AppHeader({ name }: { name: string }) {
 
   return (
     <header className="app-header">
-      {isProfile && (
-        <Link href="/" className="icon-btn ghost back" aria-label={t.back}>
+      {back && (
+        <Link href={back} className="icon-btn ghost back" aria-label={t.back}>
           <Icon name="back" />
         </Link>
       )}

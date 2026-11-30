@@ -5,6 +5,10 @@ const SUPABASE_PORT = 54321;
 const env = {
   NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${SUPABASE_PORT}`,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: "e2e-anon-key",
+  // The fake Supabase server also stands in for Gemini and the free dictionary.
+  GEMINI_API_KEY: "e2e-gemini-key",
+  GEMINI_BASE_URL: `http://127.0.0.1:${SUPABASE_PORT}`,
+  DICTIONARY_BASE_URL: `http://127.0.0.1:${SUPABASE_PORT}`,
 };
 
 export default defineConfig({
