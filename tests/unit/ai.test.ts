@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createGeminiProvider } from "@/lib/ai/gemini";
+import { createGeminiProvider, resetBusyModels, thinkingFor } from "@/lib/ai/gemini";
 import { createGroqProvider } from "@/lib/ai/groq";
 import { AIError, generate, isAIConfigured } from "@/lib/ai";
 
@@ -14,6 +14,7 @@ const groqOk = (text: string) => jsonResponse({ choices: [{ message: { content: 
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
+  resetBusyModels();
 });
 
 afterEach(() => {
@@ -50,18 +51,60 @@ describe("Gemini provider", () => {
     expect(body.generationConfig).toEqual({ temperature: 0.1, maxOutputTokens: 50 + 4096, responseMimeType: "application/json" });
   });
 
-  it("uses a current model by default, with low thinking and room for it", async () => {
+  it("uses the fast Flash-Lite alias by default, with room for hidden thinking", async () => {
     fetchMock.mockResolvedValue(geminiOk("hi"));
     const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]);
     expect(result.text).toBe("hi");
-    expect(result.model).toBe("gemini-3.8-flash");
+    expect(result.model).toBe("gemini-flash-lite-latest");
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.systemInstruction).toBeUndefined();
-    expect(body.generationConfig).toEqual({
-      temperature: 0.4,
-      maxOutputTokens: 1024 + 1024,
-      thinkingConfig: { thinkingLevel: "low" },
-    });
+    expect(body.generationConfig).toEqual({ temperature: 0.4, maxOutputTokens: 1024 + 4096 });
+  });
+
+  it("asks Gemini 3+ models for low thinking", async () => {
+    expect(thinkingFor("gemini-3.8-flash")).toEqual({ thinkingLevel: "low" });
+    fetchMock.mockResolvedValue(geminiOk("hi"));
+    await createGeminiProvider("key", "gemini-3.8-flash").generate([{ role: "user", content: "x" }]);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.generationConfig).toEqual({ temperature: 0.4, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "low" } });
+  });
+
+  it("gives up on a slow model, tries the next and skips it for a while", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const timeout = Object.assign(new Error("slow"), { name: "TimeoutError" });
+    fetchMock.mockRejectedValueOnce(timeout).mockResolvedValueOnce(geminiOk("from flash"));
+    const provider = createGeminiProvider("key");
+    expect((await provider.generate(messages)).model).toBe("gemini-flash-latest");
+
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(geminiOk("again"));
+    expect((await provider.generate(messages)).model).toBe("gemini-flash-latest");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // When the last model times out too, the error says so.
+    resetBusyModels();
+    fetchMock.mockReset();
+    fetchMock.mockRejectedValue(timeout);
+    const error = await createGeminiProvider("key", "gemini-flash-latest").generate(messages).catch((e) => e);
+    expect(error).toMatchObject({ status: 504, message: expect.stringContaining("timed out") });
+
+    // Other network errors are not hidden.
+    resetBusyModels();
+    fetchMock.mockReset();
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    await expect(createGeminiProvider("key").generate(messages)).rejects.toThrow("offline");
+    spy.mockRestore();
+  });
+
+  it("tries every model again when all were busy a moment ago", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async () => jsonResponse({}, 503));
+    await createGeminiProvider("key").generate(messages).catch(() => {});
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(geminiOk("back"));
+    expect((await createGeminiProvider("key").generate(messages)).model).toBe("gemini-flash-lite-latest");
+    spy.mockRestore();
   });
 
   it("turns thinking off on 2.5 Flash and honours GEMINI_MODEL", async () => {
@@ -93,13 +136,14 @@ describe("Gemini provider", () => {
       .mockResolvedValueOnce(jsonResponse({}, 429))
       .mockResolvedValueOnce(geminiOk("from lite"));
     const result = await createGeminiProvider("key").generate(messages);
-    expect(result.model).toBe("gemini-flash-lite-latest");
+    expect(result.model).toBe("gemini-3.8-flash");
     expect(fetchMock.mock.calls.map(([url]) => String(url).match(/models\/([^:]+)/)?.[1])).toEqual([
-      "gemini-3.8-flash",
-      "gemini-flash-latest",
       "gemini-flash-lite-latest",
+      "gemini-flash-latest",
+      "gemini-3.8-flash",
     ]);
 
+    resetBusyModels();
     fetchMock.mockReset();
     fetchMock.mockImplementation(async () => jsonResponse({}, 503));
     const error = await createGeminiProvider("key", "gemini-flash-latest").generate(messages).catch((e) => e);
@@ -194,13 +238,21 @@ describe("generate()", () => {
     await expect(generate(messages)).rejects.toThrow("No AI provider configured");
   });
 
-  it("uses Gemini first by default", async () => {
+  it("uses Gemini when it is the only key", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
-    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("GROQ_API_KEY", "");
     vi.stubEnv("AI_PROVIDER", "");
     fetchMock.mockResolvedValue(geminiOk("from gemini"));
     expect(isAIConfigured()).toBe(true);
     expect((await generate(messages)).provider).toBe("gemini");
+  });
+
+  it("puts the faster Groq first when it has a key", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "");
+    fetchMock.mockResolvedValue(groqOk("from groq"));
+    expect((await generate(messages)).provider).toBe("groq");
   });
 
   it("honours AI_PROVIDER", async () => {
@@ -224,6 +276,7 @@ describe("generate()", () => {
   it("falls back on a server error too", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
     vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "gemini");
     vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockImplementation(async (url: string) => (url.includes("groq") ? groqOk("backup") : jsonResponse({}, 503)));
     expect((await generate(messages)).provider).toBe("groq");
@@ -232,6 +285,7 @@ describe("generate()", () => {
   it("does not hide other errors", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
     vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "gemini");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockImplementation(async () => jsonResponse({}, 400));
     await expect(generate(messages)).rejects.toMatchObject({ status: 400 });
