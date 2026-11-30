@@ -60,3 +60,13 @@ describe("prefs", () => {
     expect(isLevel(null)).toBe(false);
   });
 });
+
+describe("phase 2 texts", () => {
+  it.each(["pt", "en"] as const)("formats counts and answers in %s", (locale) => {
+    const t = getDictionary(locale);
+    expect(t.words(1)).not.toBe(t.words(2));
+    expect(t.minutes(3)).toBe("3 min");
+    expect(t.wrongAnswer("Maria")).toContain("Maria");
+    expect(t.score(1, 2)).toMatch(/1.*2/);
+  });
+});

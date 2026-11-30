@@ -28,6 +28,15 @@ export async function profiles(page: Page) {
   return (await res.json()) as Array<Record<string, string | null>>;
 }
 
+export async function tables(page: Page) {
+  const res = await page.request.get(`${SUPABASE}/__tables`);
+  return (await res.json()) as Record<"diary_entries" | "vocabulary" | "readings", Array<Record<string, unknown>>>;
+}
+
+export async function addRows(page: Page, table: string, rows: Array<Record<string, unknown>>) {
+  await page.request.post(`${SUPABASE}/__rows`, { data: { table, rows } });
+}
+
 export async function signIn(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("E-mail").fill(email);

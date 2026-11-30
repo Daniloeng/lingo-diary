@@ -6,16 +6,16 @@ test("home follows the prototype and links to every study area", async ({ page, 
   await expect(page.getByText("Comece escolhendo o seu nível")).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  for (const [name, path, heading] of [
-    ["Diário", "/diario", "Diário"],
-    ["Leituras", "/leituras", "Leituras"],
-    ["Listening", "/listening", "Listening"],
-    ["Conversa", "/conversa", "Conversa"],
-  ]) {
+  for (const [name, path, soon] of [
+    ["Diário", "/diario", false],
+    ["Leituras", "/leituras", false],
+    ["Listening", "/listening", true],
+    ["Conversa", "/conversa", true],
+  ] as const) {
     await nav.getByRole("link", { name }).click();
     await expect(page).toHaveURL(path);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
-    await expect(page.getByText("Estamos preparando esta parte")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await expect(page.getByText("Estamos preparando esta parte")).toBeVisible({ visible: soon });
   }
   await nav.getByRole("link", { name: "Início" }).click();
   await expect(page).toHaveURL("/");

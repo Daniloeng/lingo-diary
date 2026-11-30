@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { MODULES } from "@/components/modules";
+import { CURRENT_PHASE, MODULES } from "@/components/modules";
 import { getDevicePrefs } from "@/lib/i18n/server";
 import { getSession } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function HomePage() {
   const [{ t }, { profile }] = await Promise.all([getDevicePrefs(), getSession()]);
+  const supabase = await createClient();
+  const { count } = await supabase.from("vocabulary").select("id", { count: "exact", head: true });
 
   return (
     <>
@@ -48,13 +51,28 @@ export default async function HomePage() {
               <div className="module-icon">
                 <Icon name={m.icon} />
               </div>
-              <span className="badge">{t.soonShort}</span>
+              <span className={m.phase === CURRENT_PHASE ? "badge badge-new" : "badge"}>
+                {m.phase === CURRENT_PHASE ? t.newBadge : t.soonShort}
+              </span>
             </div>
             <div className="module-title">{t[m.key]}</div>
             <div className="module-sub">{t[m.sub]}</div>
           </Link>
         ))}
       </div>
+
+      <Link href="/vocabulario" className="card cta-card">
+        <div className="cta-icon">
+          <Icon name="words" />
+        </div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 600 }}>{t.vocab}</div>
+          <div className="small muted">
+            {t.vocabSub} · {t.words(count ?? 0)}
+          </div>
+        </div>
+        <Icon name="chevron" size={18} />
+      </Link>
     </>
   );
 }
