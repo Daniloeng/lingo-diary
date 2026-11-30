@@ -51,9 +51,7 @@ export default async function HomePage() {
               <div className="module-icon">
                 <Icon name={m.icon} />
               </div>
-              <span className={m.phase === CURRENT_PHASE ? "badge badge-new" : "badge"}>
-                {m.phase === CURRENT_PHASE ? t.newBadge : t.soonShort}
-              </span>
+              {m.phase === CURRENT_PHASE && <span className="badge badge-new">{t.newBadge}</span>}
             </div>
             <div className="module-title">{t[m.key]}</div>
             <div className="module-sub">{t[m.sub]}</div>

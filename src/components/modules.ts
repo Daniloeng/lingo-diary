@@ -1,7 +1,7 @@
 import type { IconName } from "./Icon";
 
-/** Phase of the plan that is live. Modules from later phases show "Coming soon". */
-export const CURRENT_PHASE = 2;
+/** Phase of the plan that is live. Its modules show a "New" badge. */
+export const CURRENT_PHASE = 3;
 
 /** Study areas, in the order of the bottom navigation. */
 export const MODULES = [

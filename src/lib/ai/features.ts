@@ -1,7 +1,15 @@
 import "server-only";
 import type { Locale } from "../i18n/dictionaries";
 import type { Level } from "../prefs";
-import type { DiaryFeedback, Question, ReadingKind, WordInfo } from "../types";
+import type {
+  ComprehensionFeedback,
+  ConversationMessage,
+  ConversationSummary,
+  DiaryFeedback,
+  Question,
+  ReadingKind,
+  WordInfo,
+} from "../types";
 import { generate } from "./index";
 
 const LANGUAGE: Record<Locale, string> = { pt: "Brazilian Portuguese", en: "English" };
@@ -17,6 +25,14 @@ export function parseJson<T>(text: string): T {
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+const corrections = (list: unknown) =>
+  (Array.isArray(list) ? list : [])
+    .map((c) => ({ original: str(c?.original), fixed: str(c?.fixed), explanation: str(c?.explanation) }))
+    .filter((c) => c.original && c.fixed);
+
+const newWords = (list: unknown) =>
+  (Array.isArray(list) ? list : []).map((w) => ({ term: str(w?.term), translation: str(w?.translation) })).filter((w) => w.term);
 
 export async function correctDiary(text: string, level: Level | null, locale: Locale): Promise<DiaryFeedback> {
   const result = await generate(
@@ -39,12 +55,8 @@ export async function correctDiary(text: string, level: Level | null, locale: Lo
   const data = parseJson<Partial<DiaryFeedback>>(result.text);
   return {
     corrected: str(data.corrected) || text,
-    corrections: (Array.isArray(data.corrections) ? data.corrections : [])
-      .map((c) => ({ original: str(c?.original), fixed: str(c?.fixed), explanation: str(c?.explanation) }))
-      .filter((c) => c.original && c.fixed),
-    newWords: (Array.isArray(data.newWords) ? data.newWords : [])
-      .map((w) => ({ term: str(w?.term), translation: str(w?.translation) }))
-      .filter((w) => w.term),
+    corrections: corrections(data.corrections),
+    newWords: newWords(data.newWords),
   };
 }
 
@@ -105,4 +117,81 @@ export async function generateReading(level: Level, kind: ReadingKind, topic: st
     }))
     .filter((q) => q.question && q.options.length >= 2 && q.answer >= 0 && q.answer < q.options.length);
   return { title, body, questions };
+}
+
+/** Checks what a learner understood from a passage they listened to. */
+export async function evaluateComprehension(
+  passage: string,
+  answer: string,
+  level: Level,
+  locale: Locale,
+): Promise<ComprehensionFeedback> {
+  const result = await generate(
+    [
+      {
+        role: "system",
+        content:
+          `You are an English teacher checking a listening comprehension exercise for a CEFR ${level} student. ` +
+          `The student listened to the passage and wrote what they understood (in English or Portuguese). ` +
+          `Judge only understanding of the content, not grammar. Write in ${LANGUAGE[locale]}, short and kind. ` +
+          `Answer only with JSON: {"score": number, "feedback": string, "missed": [string]}. ` +
+          `"score" is 0-100. "missed" lists up to 3 important points the student did not mention.`,
+      },
+      { role: "user", content: `Passage: ${passage}\n\nStudent's answer: ${answer}` },
+    ],
+    { json: true, temperature: 0.2, maxTokens: 600 },
+  );
+  const data = parseJson<{ score?: unknown; feedback?: unknown; missed?: unknown }>(result.text);
+  const score = Math.round(Number(data.score));
+  return {
+    score: Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0,
+    feedback: str(data.feedback),
+    missed: (Array.isArray(data.missed) ? data.missed : []).map(str).filter(Boolean).slice(0, 3),
+  };
+}
+
+const conversationRules = (level: Level, topic: string) =>
+  `You are a friendly English conversation partner for a CEFR ${level} learner. The topic is: ${topic}. ` +
+  `Use vocabulary and grammar suitable for ${level}. Keep each answer to 1-3 short sentences and usually end with a question ` +
+  `to keep the conversation going. Do not correct the learner during the chat; just talk naturally. Always answer in English.`;
+
+/** The AI's next message in a conversation. With no messages yet, it opens the conversation. */
+export async function conversationReply(level: Level, topic: string, messages: ConversationMessage[]) {
+  const result = await generate(
+    [
+      { role: "system", content: conversationRules(level, topic) },
+      ...(messages.length ? messages : [{ role: "user" as const, content: "Please start the conversation with a question." }]),
+    ],
+    { temperature: 0.8, maxTokens: 300 },
+  );
+  const reply = result.text.trim();
+  if (!reply) throw new Error("AI reply is empty");
+  return reply;
+}
+
+/** Summary and corrections at the end of a conversation. */
+export async function summarizeConversation(
+  level: Level,
+  topic: string,
+  messages: ConversationMessage[],
+  locale: Locale,
+): Promise<ConversationSummary> {
+  const transcript = messages.map((m) => `${m.role === "user" ? "Student" : "Partner"}: ${m.content}`).join("\n");
+  const result = await generate(
+    [
+      {
+        role: "system",
+        content:
+          `You are an English teacher. Write a summary of the conversation below for a CEFR ${level} student (topic: ${topic}). ` +
+          `Write the summary and explanations in ${LANGUAGE[locale]}. Correct only the student's lines. ` +
+          `Answer only with JSON: {"summary": string, "corrections": [{"original": string, "fixed": string, "explanation": string}], ` +
+          `"newWords": [{"term": string, "translation": string}]}. "summary" has 2-3 sentences with what went well and what to practise. ` +
+          `"corrections" lists real mistakes only (max 8). "newWords" has up to 5 useful words or phrases for this topic, translated into ${LANGUAGE.pt}.`,
+      },
+      { role: "user", content: transcript },
+    ],
+    { json: true, temperature: 0.2, maxTokens: 1500 },
+  );
+  const data = parseJson<Partial<Record<keyof ConversationSummary, unknown>>>(result.text);
+  return { summary: str(data.summary), corrections: corrections(data.corrections), newWords: newWords(data.newWords) };
 }

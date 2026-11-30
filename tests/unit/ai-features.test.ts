@@ -1,6 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { correctDiary, generateReading, lookupWordWithAI, parseJson } from "@/lib/ai/features";
+import {
+  conversationReply,
+  correctDiary,
+  evaluateComprehension,
+  generateReading,
+  lookupWordWithAI,
+  parseJson,
+  summarizeConversation,
+} from "@/lib/ai/features";
 import { lookupWordFree } from "@/lib/dictionary";
 
 const generate = vi.hoisted(() => vi.fn());
@@ -88,5 +96,32 @@ describe("lookupWordFree", () => {
   it("uses the top-level phonetic when there is one", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify([{ phonetic: "/x/", meanings: [] }]))));
     expect(await lookupWordFree("x")).toEqual({ term: "x", ipa: "/x/", translation: null, meaning: null });
+  });
+});
+
+describe("phase 3 features", () => {
+  it("clamps the comprehension score and keeps three missed points", async () => {
+    answer({ score: 140, feedback: " Good ", missed: ["a", "", "b", "c", "d"] });
+    expect(await evaluateComprehension("p", "a", "A1", "pt")).toEqual({ score: 100, feedback: "Good", missed: ["a", "b", "c"] });
+    answer({ score: "x" });
+    expect(await evaluateComprehension("p", "a", "A1", "en")).toEqual({ score: 0, feedback: "", missed: [] });
+  });
+
+  it("opens a conversation and fails on an empty reply", async () => {
+    generate.mockResolvedValueOnce({ text: " Hi! " });
+    expect(await conversationReply("A1", "Food", [])).toBe("Hi!");
+    expect(generate.mock.calls[0][0][1].content).toContain("start the conversation");
+    generate.mockResolvedValueOnce({ text: "  " });
+    await expect(conversationReply("A1", "Food", [{ role: "user", content: "hi" }])).rejects.toThrow("empty");
+  });
+
+  it("sums up a conversation", async () => {
+    answer({ summary: "S", corrections: "bad", newWords: [{ term: "x" }] });
+    expect(await summarizeConversation("B2", "Work", [{ role: "user", content: "hi" }], "pt")).toEqual({
+      summary: "S",
+      corrections: [],
+      newWords: [{ term: "x", translation: "" }],
+    });
+    expect(generate.mock.calls[0][0][1].content).toBe("Student: hi");
   });
 });

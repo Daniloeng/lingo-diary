@@ -2,8 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout from "@/app/(app)/layout";
 import HomePage from "@/app/(app)/page";
-import ConversaPage from "@/app/(app)/conversa/page";
-import ListeningPage from "@/app/(app)/listening/page";
 import ProfilePage from "@/app/(app)/perfil/page";
 import RootLayout, { metadata, viewport } from "@/app/layout";
 import LoginPage from "@/app/login/page";
@@ -106,9 +104,10 @@ describe("signed-in pages", () => {
     renderWithPrefs(await HomePage());
     expect(screen.getByText("Comece escolhendo o seu nível")).toBeInTheDocument();
     expect(screen.getByText("Escolha seu nível")).toBeInTheDocument();
-    // Diary and Reading are live; Listening and Conversation come in phase 3.
+    // Listening and Conversation are the newest areas.
     expect(screen.getAllByText("Novo")).toHaveLength(2);
-    expect(screen.getAllByText("Em breve")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /Listening/ })).toHaveTextContent("Novo");
+    expect(screen.getByRole("link", { name: /Diário/ })).not.toHaveTextContent("Novo");
     expect(screen.getByRole("link", { name: /Diário/ })).toHaveAttribute("href", "/diario");
     expect(screen.getByRole("link", { name: /Vocabulário/ })).toHaveTextContent("0 palavras");
   });
@@ -135,18 +134,5 @@ describe("signed-in pages", () => {
     renderWithPrefs(await ProfilePage());
     expect(screen.getByLabelText("Como quer ser chamado")).toHaveValue("Ana Maria");
     session.current.profile.display_name = "Ana Maria";
-  });
-
-  it.each([
-    ["listening", ListeningPage, "Ouça e diga o que entendeu", "etapa 3"],
-    ["conversa", ConversaPage, "Converse com a IA sobre um tema", "etapa 3"],
-  ])("%s says it is coming soon", async (_n, Page, sub, phase) => {
-    // The page returns the async ComingSoon server component: resolve it.
-    const el = Page();
-    render(await el.type(el.props));
-    expect(screen.getByRole("heading")).toHaveTextContent("Estamos preparando esta parte");
-    expect(screen.getByText(`${sub}.`)).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(phase))).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Voltar ao início" })).toHaveAttribute("href", "/");
   });
 });

@@ -11,6 +11,7 @@ import { MODULES } from "./modules";
 function backHref(pathname: string) {
   if (pathname.startsWith("/perfil") || pathname.startsWith("/vocabulario")) return "/";
   if (/^\/leituras\/.+/.test(pathname)) return "/leituras";
+  if (/^\/conversa\/.+/.test(pathname)) return "/conversa";
   return null;
 }
 

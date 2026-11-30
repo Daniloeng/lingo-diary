@@ -91,6 +91,7 @@ describe("AppHeader", () => {
   it.each([
     ["/vocabulario", "Vocabulário", "/"],
     ["/leituras/a1-my-morning", "Leituras", "/leituras"],
+    ["/conversa/abc", "Conversa", "/conversa"],
   ])("gives %s a title and a back link", (path, title, back) => {
     nav.pathname = path;
     renderWithPrefs(<AppHeader name="Ana" />);
