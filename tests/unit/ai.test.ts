@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   fetchMock.mockReset();
@@ -85,16 +86,31 @@ describe("Gemini provider", () => {
     spy.mockRestore();
   });
 
-  it("does not retry when the alias itself is the model, or on other errors", async () => {
-    fetchMock.mockImplementation(async () => jsonResponse({}, 404));
-    const error = await createGeminiProvider("key", "gemini-flash-latest").generate(messages).catch((e) => e);
-    expect(error.status).toBe(404);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+  it("tries Flash and Flash-Lite when the model is busy (503), without repeating a model", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { message: "high demand" } }, 503))
+      .mockResolvedValueOnce(jsonResponse({}, 429))
+      .mockResolvedValueOnce(geminiOk("from lite"));
+    const result = await createGeminiProvider("key").generate(messages);
+    expect(result.model).toBe("gemini-flash-lite-latest");
+    expect(fetchMock.mock.calls.map(([url]) => String(url).match(/models\/([^:]+)/)?.[1])).toEqual([
+      "gemini-3.8-flash",
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+    ]);
 
-    fetchMock.mockClear();
-    fetchMock.mockImplementation(async () => jsonResponse({}, 500));
-    expect((await createGeminiProvider("key").generate(messages).catch((e) => e)).status).toBe(500);
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => jsonResponse({}, 503));
+    const error = await createGeminiProvider("key", "gemini-flash-latest").generate(messages).catch((e) => e);
+    expect(error.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => jsonResponse({}, 401));
+    expect((await createGeminiProvider("key").generate(messages).catch((e) => e)).status).toBe(401);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
   });
 
   it("throws when the answer has no text, with the finish reason", async () => {
@@ -199,7 +215,8 @@ describe("generate()", () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
     vi.stubEnv("GROQ_API_KEY", "q");
     vi.stubEnv("AI_PROVIDER", "gemini");
-    fetchMock.mockResolvedValueOnce(jsonResponse({}, 429)).mockResolvedValueOnce(groqOk("backup"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async (url: string) => (url.includes("groq") ? groqOk("backup") : jsonResponse({}, 429)));
     const result = await generate(messages);
     expect(result).toMatchObject({ provider: "groq", text: "backup" });
   });
@@ -207,7 +224,8 @@ describe("generate()", () => {
   it("falls back on a server error too", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
     vi.stubEnv("GROQ_API_KEY", "q");
-    fetchMock.mockResolvedValueOnce(jsonResponse({}, 503)).mockResolvedValueOnce(groqOk("backup"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async (url: string) => (url.includes("groq") ? groqOk("backup") : jsonResponse({}, 503)));
     expect((await generate(messages)).provider).toBe("groq");
   });
 
@@ -218,8 +236,8 @@ describe("generate()", () => {
     fetchMock.mockImplementation(async () => jsonResponse({}, 400));
     await expect(generate(messages)).rejects.toMatchObject({ status: 400 });
     spy.mockRestore();
-    // Both Gemini models are tried, but Groq is not: a bad request is not a quota problem.
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Every Gemini model is tried, but Groq is not: a bad request is not a quota problem.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls.every(([url]) => String(url).includes("generativelanguage"))).toBe(true);
   });
 

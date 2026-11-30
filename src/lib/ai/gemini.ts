@@ -2,11 +2,12 @@ import { AIError, type AIProvider, type ChatMessage, type GenerateOptions } from
 
 /**
  * Google retires old models for new keys ("no longer available to new users"),
- * so the app tries its default first and then the always-current Flash alias.
+ * and busy models answer 503, so the app tries its default first and then the
+ * always-current Flash and Flash-Lite aliases.
  * GEMINI_MODEL in the environment overrides the first one.
  */
 const DEFAULT_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODEL = "gemini-flash-latest";
+const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 
 /**
  * Gemini models think before answering, and those hidden tokens count against
@@ -22,12 +23,15 @@ export function thinkingFor(model: string) {
 /** Room for hidden thinking tokens on top of the answer itself. */
 const THINKING_ROOM = { controlled: 1024, unknown: 4096 };
 
-/** A retired model, or a setting this model rejects: worth trying the plain fallback. */
-const shouldTryNext = (status: number) => status === 400 || status === 404;
+/**
+ * Worth trying the next model: retired (404), a setting it rejects (400), or
+ * busy (429 quota, 5xx "high demand"). Each model has its own free quota.
+ */
+const shouldTryNext = (status: number) => status === 400 || status === 404 || status === 429 || status >= 500;
 
 /** Google Gemini API (free tier available at aistudio.google.com). */
 export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_MODEL || DEFAULT_MODEL): AIProvider {
-  const models = model === FALLBACK_MODEL ? [model] : [model, FALLBACK_MODEL];
+  const models = [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
 
   async function call(name: string, messages: ChatMessage[], options: GenerateOptions) {
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
