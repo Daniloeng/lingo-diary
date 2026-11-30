@@ -942,3 +942,98 @@ a.chip.active {
 .question p {
   margin: 0;
 }
+
+/* ---------- Phase 3: listening, conversation ---------- */
+
+.segmented.tabs.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.diary-text.short {
+  min-height: 110px;
+}
+
+.result {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.score {
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.diff {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.diff .hit {
+  color: var(--ok);
+}
+
+.diff del {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.chat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  line-height: 1.5;
+}
+
+.bubble.ai {
+  align-self: flex-start;
+  background: var(--surface-2);
+  border-bottom-left-radius: 4px;
+}
+
+.bubble.me {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-bottom-right-radius: 4px;
+}
+
+.bubble .small-icon {
+  width: 28px;
+  height: 28px;
+  margin: -4px -8px -4px 0;
+  color: var(--muted);
+}
+
+.chat-input {
+  flex: 1 1 160px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.icon-btn.recording {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}

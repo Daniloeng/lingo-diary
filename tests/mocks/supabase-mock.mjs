@@ -28,6 +28,8 @@ const TABLES = {
   diary_entries: { defaults: { feedback: null } },
   vocabulary: { defaults: { translation: null, meaning: null, ipa: null, example: null, source: "manual" } },
   readings: { defaults: { topic: null, questions: [] } },
+  listening_attempts: { defaults: { score: null } },
+  conversations: { defaults: { summary: null, messages: [] } },
 };
 
 function freshState() {
@@ -63,6 +65,20 @@ function sortRows(rows, order) {
 
 /** A fake Gemini answer, picked by what the system prompt asks for. */
 function geminiAnswer(system, user) {
+  if (system.includes("conversation partner")) {
+    const turns = (user.match(/\n/g) ?? []).length;
+    return user.includes("start the conversation") ? "Hi! What do you like to do at the weekend?" : `That sounds great! (${turns}) Tell me more.`;
+  }
+  if (system.includes("summary of the conversation")) {
+    return {
+      summary: "Boa conversa! Pratique o passado.",
+      corrections: user.includes("I go") ? [{ original: "I go", fixed: "I went", explanation: "Use o passado." }] : [],
+      newWords: [{ term: "weekend", translation: "fim de semana" }],
+    };
+  }
+  if (system.includes("listening comprehension")) {
+    return { score: user.includes("market") ? 90 : 40, feedback: "Você entendeu a ideia principal.", missed: ["the flowers"] };
+  }
   if (system.includes("diary text")) {
     return {
       corrected: user.replace(/\bI go\b/g, "I went"),
@@ -218,7 +234,8 @@ export function createMockSupabase() {
         const system = json.systemInstruction?.parts?.map((p) => p.text).join("") ?? "";
         const user = json.contents?.map((c) => c.parts.map((p) => p.text).join("")).join("\n") ?? "";
         if (user.includes("FAIL_AI")) return send(500, { error: { message: "boom" } });
-        const text = "```json\n" + JSON.stringify(geminiAnswer(system, user)) + "\n```";
+        const answer = geminiAnswer(system, user);
+        const text = typeof answer === "string" ? answer : "```json\n" + JSON.stringify(answer) + "\n```";
         return send(200, { candidates: [{ content: { parts: [{ text }] } }] });
       }
       // ---- Free dictionary (dictionaryapi.dev) ----

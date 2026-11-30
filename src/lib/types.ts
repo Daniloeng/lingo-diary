@@ -54,3 +54,35 @@ export type WordInfo = {
   translation: string | null;
   meaning: string | null;
 };
+
+export type ListeningMode = "dictation" | "comprehension";
+
+/** A short text the device reads aloud for a listening exercise. */
+export type ListeningItem = { id: string; level: Level; title: string; text: string };
+
+export type DictationResult = {
+  /** Every word of the original, marked as heard or missed. */
+  words: { text: string; ok: boolean }[];
+  /** Words the person wrote that are not in the original. */
+  extra: string[];
+  score: number;
+};
+
+export type ComprehensionFeedback = { score: number; feedback: string; missed: string[] };
+
+export type ConversationMessage = { role: "user" | "assistant"; content: string };
+
+export type ConversationSummary = {
+  summary: string;
+  corrections: Correction[];
+  newWords: NewWord[];
+};
+
+export type Conversation = {
+  id: string;
+  topic: string;
+  level: Level | null;
+  messages: ConversationMessage[];
+  summary: ConversationSummary | null;
+  created_at: string;
+};

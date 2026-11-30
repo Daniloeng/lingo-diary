@@ -3,17 +3,9 @@
 import Link from "next/link";
 import { usePrefs } from "@/components/PrefsProvider";
 import { useToday } from "@/lib/client/speech";
+import { formatDay } from "@/lib/dates";
 import type { DiaryEntry } from "@/lib/types";
 import { DiaryEditor } from "./DiaryEditor";
-
-export function formatDay(iso: string, locale: string) {
-  return new Intl.DateTimeFormat(locale === "pt" ? "pt-BR" : "en-US", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${iso}T00:00:00Z`));
-}
 
 export function DiaryView({ entries, date }: { entries: DiaryEntry[]; date: string | null }) {
   const { t, locale } = usePrefs();
