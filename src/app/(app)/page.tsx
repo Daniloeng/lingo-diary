@@ -65,6 +65,17 @@ export default async function HomePage() {
         ))}
       </div>
 
+      <Link href="/imagens" className="card cta-card">
+        <div className="cta-icon">
+          <Icon name="image" />
+        </div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 600 }}>{t.describe}</div>
+          <div className="small muted">{t.describeSub}</div>
+        </div>
+        <span className="cta-go">{t.describeCta}</span>
+      </Link>
+
       {(due ?? 0) > 0 && (
         <Link href="/flashcards" className="card cta-card">
           <div className="cta-icon">

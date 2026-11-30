@@ -93,7 +93,7 @@ test("is installable: manifest, icons and service worker", async ({ request }) =
 test("has no horizontal scroll on the main screens", async ({ page, seed }) => {
   await seed("ana@example.com", "Ana");
   await signIn(page, "ana@example.com");
-  for (const path of ["/", "/perfil", "/diario"]) {
+  for (const path of ["/", "/perfil", "/diario", "/imagens"]) {
     await page.goto(path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, path).toBeLessThanOrEqual(0);

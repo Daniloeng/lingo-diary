@@ -27,7 +27,11 @@ export function isAIConfigured() {
 
 /** Sends messages to the preferred AI, falling back to the next one on a quota error. */
 export async function generate(messages: ChatMessage[], options?: GenerateOptions) {
-  const providers = configuredProviders();
+  const configured = configuredProviders();
+  // A message with a picture goes to a provider that can see it first; the others still get the text.
+  const providers = messages.some((m) => m.images?.length)
+    ? [...configured.filter((p) => p.vision), ...configured.filter((p) => !p.vision)]
+    : configured;
   if (!providers.length) throw new AIError("No AI provider configured", "none");
 
   let lastError: unknown;

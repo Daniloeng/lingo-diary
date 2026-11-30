@@ -14,7 +14,7 @@ export function createMockSupabase(): {
     tokens: Map<string, User>;
     codes: Map<string, User>;
     requests: Array<{ method: string; path: string; search: string; body: unknown }>;
-    tables: Record<"diary_entries" | "vocabulary" | "readings" | "listening_attempts" | "conversations" | "study_log", Array<Record<string, unknown> & { id: string; user_id: string }>>;
+    tables: Record<"diary_entries" | "vocabulary" | "readings" | "listening_attempts" | "describe_attempts" | "conversations" | "study_log", Array<Record<string, unknown> & { id: string; user_id: string }>>;
   };
   addUser(input: { email: string; password?: string; fullName?: string | null; meta?: Record<string, unknown> }): User;
   reset(): void;

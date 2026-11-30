@@ -5,12 +5,14 @@ import type {
   ComprehensionFeedback,
   ConversationMessage,
   ConversationSummary,
+  DescriptionFeedback,
   DiaryFeedback,
   Question,
   ReadingKind,
   WordInfo,
 } from "../types";
 import { generate } from "./index";
+import type { ImageInput } from "./types";
 
 const LANGUAGE: Record<Locale, string> = { pt: "Brazilian Portuguese", en: "English" };
 
@@ -194,4 +196,60 @@ export async function summarizeConversation(
   );
   const data = parseJson<Partial<Record<keyof ConversationSummary, unknown>>>(result.text);
   return { summary: str(data.summary), corrections: corrections(data.corrections), newWords: newWords(data.newWords) };
+}
+
+const percent = (v: unknown) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+};
+
+/**
+ * Checks a learner's description of a picture: the English itself (words and
+ * grammar), cohesion (how the sentences connect) and coherence with what the
+ * picture shows. `details` is the reference for the picture; when `image` is
+ * given, a model that can see sends it along as well.
+ */
+export async function evaluateDescription(
+  scene: { details: string; task: string },
+  answer: string,
+  level: Level,
+  locale: Locale,
+  image?: ImageInput,
+): Promise<DescriptionFeedback> {
+  const result = await generate(
+    [
+      {
+        role: "system",
+        content:
+          `You are a kind English teacher. A CEFR ${level} student looked at a picture and described it in English. ` +
+          `The task was: ${scene.task}\n` +
+          `What the picture shows (reference, written by the teacher): ${scene.details}\n` +
+          `Judge three things from 0 to 100, with the standard expected at ${level}: ` +
+          `"language" = correct words, spelling and grammar; "cohesion" = how well the sentences connect (linking words, pronouns, order); ` +
+          `"coherence" = whether what they wrote matches the picture (penalise things that are not in it). ` +
+          `"score" is the overall mark. Write "feedback" and every explanation in ${LANGUAGE[locale]}, short and encouraging (2-3 sentences). ` +
+          `Answer only with JSON: {"score": number, "scores": {"language": number, "cohesion": number, "coherence": number}, "feedback": string, ` +
+          `"corrected": string, "corrections": [{"original": string, "fixed": string, "explanation": string}], "missed": [string], ` +
+          `"newWords": [{"term": string, "translation": string}]}. ` +
+          `"corrected" is the student's text with mistakes fixed, keeping their ideas. "corrections" lists real mistakes only (max 8), ` +
+          `including wrong statements about the picture. "missed" lists up to 3 things in the picture they could add, in English. ` +
+          `"newWords" has up to 5 useful English words for this picture, translated into ${LANGUAGE.pt}.`,
+      },
+      { role: "user", content: `Student's description: ${answer}`, ...(image ? { images: [image] } : {}) },
+    ],
+    { json: true, temperature: 0.2, maxTokens: 1800 },
+  );
+  const data = parseJson<Record<string, unknown>>(result.text);
+  const raw = (data.scores ?? {}) as Record<string, unknown>;
+  const scores = { language: percent(raw.language), cohesion: percent(raw.cohesion), coherence: percent(raw.coherence) };
+  const overall = Number(data.score);
+  return {
+    score: Number.isFinite(overall) ? percent(overall) : Math.round((scores.language + scores.cohesion + scores.coherence) / 3),
+    scores,
+    feedback: str(data.feedback),
+    corrected: str(data.corrected) || answer,
+    corrections: corrections(data.corrections),
+    missed: (Array.isArray(data.missed) ? data.missed : []).map(str).filter(Boolean).slice(0, 3),
+    newWords: newWords(data.newWords),
+  };
 }

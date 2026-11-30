@@ -4,6 +4,7 @@ import {
   conversationReply,
   correctDiary,
   evaluateComprehension,
+  evaluateDescription,
   generateReading,
   lookupWordWithAI,
   parseJson,
@@ -123,5 +124,46 @@ describe("phase 3 features", () => {
       newWords: [{ term: "x", translation: "" }],
     });
     expect(generate.mock.calls[0][0][1].content).toBe("Student: hi");
+  });
+});
+
+describe("evaluateDescription", () => {
+  const scene = { details: "A cat on a mat.", task: "Describe it." };
+
+  it("cleans the scores and sends the picture with the student's text", async () => {
+    answer({
+      score: 81.6,
+      scores: { language: 120, cohesion: "70", coherence: -5 },
+      feedback: " Bom! ",
+      corrected: " A cat is on the mat. ",
+      corrections: [{ original: "cat are", fixed: "cat is", explanation: "Singular." }],
+      missed: ["the mat", "", "a", "b", "c"],
+      newWords: [{ term: "mat", translation: "tapete" }],
+    });
+    const image = { mimeType: "image/jpeg", data: "abc" };
+    expect(await evaluateDescription(scene, "A cat are on the mat", "A2", "pt", image)).toEqual({
+      score: 82,
+      scores: { language: 100, cohesion: 70, coherence: 0 },
+      feedback: "Bom!",
+      corrected: "A cat is on the mat.",
+      corrections: [{ original: "cat are", fixed: "cat is", explanation: "Singular." }],
+      missed: ["the mat", "a", "b"],
+      newWords: [{ term: "mat", translation: "tapete" }],
+    });
+    const [messages, options] = generate.mock.calls[0];
+    expect(messages[0].content).toContain("CEFR A2");
+    expect(messages[0].content).toContain("A cat on a mat.");
+    expect(messages[0].content).toContain("Brazilian Portuguese");
+    expect(messages[1]).toEqual({ role: "user", content: "Student's description: A cat are on the mat", images: [image] });
+    expect(options).toMatchObject({ json: true });
+  });
+
+  it("averages the three scores when there is no overall score, and works without a picture", async () => {
+    answer({ scores: { language: 90, cohesion: 60, coherence: 60 } });
+    const result = await evaluateDescription(scene, "A cat.", "C1", "en");
+    expect(result).toMatchObject({ score: 70, feedback: "", corrected: "A cat.", corrections: [], missed: [], newWords: [] });
+    expect(generate.mock.calls[0][0][1]).toEqual({ role: "user", content: "Student's description: A cat." });
+    answer({});
+    expect((await evaluateDescription(scene, "x", "A1", "en")).scores).toEqual({ language: 0, cohesion: 0, coherence: 0 });
   });
 });
