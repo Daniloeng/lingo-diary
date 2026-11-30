@@ -6,6 +6,7 @@ import { evaluateComprehension } from "@/lib/ai/features";
 import { jsonError, readJson, requireUser } from "@/lib/api";
 import { checkDictation } from "@/lib/listening";
 import { LANG_COOKIE, parseLocale } from "@/lib/prefs";
+import { logActivity } from "@/lib/progress-server";
 
 const MAX_ANSWER = 2000;
 
@@ -49,5 +50,6 @@ export async function POST(request: Request) {
     .from("listening_attempts")
     .insert({ user_id: auth.user.id, item_id: item.id, level: item.level, mode: item.mode, answer, score });
 
+  await logActivity(auth.supabase, auth.user.id, "listening", item.id);
   return NextResponse.json({ ...result, transcript: item.text, score });
 }

@@ -11,7 +11,7 @@ Tudo roda em planos gratuitos: **Vercel** (hospedagem), **Supabase** (login e ba
 | 1 | Base: login (e-mail e Google), PT/EN, Light/Dark, Início, Perfil com nível, PWA, deploy | ✅ |
 | 2 | Diário (texto e voz) + Leituras por nível + vocabulário pessoal | ✅ |
 | 3 | Listening (ditado e compreensão) + Conversa com a IA | ✅ |
-| 4 | Flashcards com repetição espaçada, progresso, meta diária, teste de nivelamento | ⏳ |
+| 4 | Flashcards com repetição espaçada, progresso, meta diária, teste de nivelamento | ✅ |
 
 ## Stack
 
@@ -26,7 +26,8 @@ Tudo roda em planos gratuitos: **Vercel** (hospedagem), **Supabase** (login e ba
 ```
 src/
   app/
-    (app)/            telas com login: Início, Perfil, Diário, Leituras, Vocabulário, Listening, Conversa
+    (app)/            telas com login: Início, Perfil, Diário, Leituras, Vocabulário, Listening, Conversa,
+                      Flashcards, Progresso, Teste de nivelamento
     api/              diário, vocabulário, tradução de palavras, leituras geradas, listening e conversa
     login/            entrar e criar conta
     auth/callback/    retorno do Google e do link de confirmação de e-mail
@@ -40,19 +41,19 @@ src/
     supabase/         clientes do Supabase (navegador, servidor e proxy)
     ai/               camada de IA e os pedidos do app (corrigir diário, explicar palavra, gerar leitura)
     client/           microfone e leitura em voz alta (Web Speech API) e chamadas à API
-  content/            leituras e áudios de listening por nível, sugestões de tema do diário
+  content/            leituras e áudios de listening por nível, sugestões de tema do diário, teste de nivelamento
   proxy.ts            renova a sessão e protege as telas com login
-supabase/migrations/  SQL do banco (0001 perfis; 0002 diário, vocabulário e leituras; 0003 listening e conversas)
+supabase/migrations/  SQL do banco (0001 perfis; 0002 diário, vocabulário e leituras; 0003 listening e conversas; 0004 flashcards, meta e atividades)
 ```
 
-Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. Ao entrar em outro aparelho, as escolhas da conta são aplicadas.
+Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. O fuso horário do aparelho também vai num cookie, para a sequência de dias e a meta diária contarem o seu dia, não o do servidor. Ao entrar em outro aparelho, as escolhas da conta são aplicadas.
 
 ## Configuração passo a passo
 
 ### 1. Supabase
 
 1. Crie uma conta em [supabase.com](https://supabase.com) e clique em **New project** (plano Free). Guarde a senha do banco.
-2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**. Repita, em ordem, com [`0002_diary_vocabulary_readings.sql`](supabase/migrations/0002_diary_vocabulary_readings.sql) e [`0003_listening_conversations.sql`](supabase/migrations/0003_listening_conversations.sql).
+2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**. Repita, em ordem, com [`0002_diary_vocabulary_readings.sql`](supabase/migrations/0002_diary_vocabulary_readings.sql) , [`0003_listening_conversations.sql`](supabase/migrations/0003_listening_conversations.sql) e [`0004_flashcards_progress.sql`](supabase/migrations/0004_flashcards_progress.sql).
 3. Em **Project Settings > API** (ou **Connect**), copie:
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public** (ou **publishable**) key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`

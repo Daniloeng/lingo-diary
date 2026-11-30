@@ -26,10 +26,24 @@ function makeJwt(user) {
 /** Tables owned by a user (row level security on user_id), with their unique keys. */
 const TABLES = {
   diary_entries: { defaults: { feedback: null } },
-  vocabulary: { defaults: { translation: null, meaning: null, ipa: null, example: null, source: "manual" } },
+  vocabulary: {
+    defaults: {
+      translation: null,
+      meaning: null,
+      ipa: null,
+      example: null,
+      source: "manual",
+      interval_days: 0,
+      ease: 2.5,
+      reps: 0,
+      lapses: 0,
+      last_reviewed_at: null,
+    },
+  },
   readings: { defaults: { topic: null, questions: [] } },
   listening_attempts: { defaults: { score: null } },
   conversations: { defaults: { summary: null, messages: [] } },
+  study_log: { defaults: {} },
 };
 
 function freshState() {
@@ -54,8 +68,12 @@ function filtersOf(url) {
     });
 }
 
-const matches = (row, filters) =>
-  filters.every(({ column, op, value }) => (op === "eq" ? String(row[column]) === value : true));
+const OPS = {
+  eq: (a, b) => String(a) === b,
+  gte: (a, b) => String(a) >= b,
+  lte: (a, b) => String(a) <= b,
+};
+const matches = (row, filters) => filters.every(({ column, op, value }) => (OPS[op] ? OPS[op](row[column], value) : true));
 
 function sortRows(rows, order) {
   if (!order) return rows;
@@ -279,13 +297,22 @@ export function createMockSupabase() {
             const values = { ...input, user_id: input.user_id ?? user.id };
             if (values.user_id !== user.id) return null;
             const existing = merge && keys.length ? own().find((r) => keys.every((k) => String(r[k]) === String(values[k]))) : null;
+            const ignore = prefer.includes("resolution=ignore-duplicates");
+            const duplicate = keys.length ? own().find((r) => keys.every((k) => String(r[k]) === String(values[k]))) : null;
+            if (ignore && duplicate) return duplicate;
             if (existing) return Object.assign(existing, values, { updated_at: now });
-            const row = { id: crypto.randomUUID(), ...TABLES[table].defaults, ...values, created_at: now, updated_at: now };
+            const row = { id: crypto.randomUUID(), due_at: table === "vocabulary" ? now : undefined, ...TABLES[table].defaults, ...values, created_at: now, updated_at: now };
+            if (row.due_at === undefined) delete row.due_at;
             state.tables[table].push(row);
             return row;
           });
           if (saved.includes(null)) return send(403, { message: "new row violates row-level security policy" });
           return reply(saved, 201);
+        }
+        if (req.method === "PATCH") {
+          const changed = own().filter((r) => matches(r, filters));
+          changed.forEach((r) => Object.assign(r, json));
+          return reply(changed);
         }
         if (req.method === "DELETE") {
           const gone = own().filter((r) => matches(r, filters));

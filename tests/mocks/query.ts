@@ -1,6 +1,7 @@
 /**
  * A tiny stand-in for the Supabase query builder, for server page tests.
- * Supports select/eq/order/limit/maybeSingle over in-memory rows.
+ * Supports select/eq/gte/lte/order/limit/maybeSingle over in-memory rows.
+ * Rows without the filtered column always match, to keep fixtures short.
  */
 type Row = Record<string, unknown>;
 
@@ -19,6 +20,15 @@ export function fakeSupabase(tables: Record<string, Row[]>) {
           rows = rows.filter((r) => r[column] === value);
           return builder;
         },
+        gte(column: string, value: unknown) {
+          rows = rows.filter((r) => r[column] === undefined || String(r[column]) >= String(value));
+          return builder;
+        },
+        lte(column: string, value: unknown) {
+          rows = rows.filter((r) => r[column] === undefined || String(r[column]) <= String(value));
+          return builder;
+        },
+        update: () => builder,
         order(column: string, { ascending = true } = {}) {
           rows.sort((a, b) => (String(a[column]) < String(b[column]) ? -1 : 1) * (ascending ? 1 : -1));
           return builder;

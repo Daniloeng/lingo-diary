@@ -104,10 +104,12 @@ describe("signed-in pages", () => {
     renderWithPrefs(await HomePage());
     expect(screen.getByText("Comece escolhendo o seu nível")).toBeInTheDocument();
     expect(screen.getByText("Escolha seu nível")).toBeInTheDocument();
-    // Listening and Conversation are the newest areas.
+    // Flashcards and Progress are the newest areas.
     expect(screen.getAllByText("Novo")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: /Listening/ })).toHaveTextContent("Novo");
-    expect(screen.getByRole("link", { name: /Diário/ })).not.toHaveTextContent("Novo");
+    expect(screen.getByRole("link", { name: /Flashcards/ })).toHaveAttribute("href", "/flashcards");
+    expect(screen.getByRole("link", { name: /Progresso/ })).toHaveAttribute("href", "/progresso");
+    expect(screen.getByRole("link", { name: /Comece escolhendo/ })).toHaveAttribute("href", "/nivelamento");
+    expect(screen.getByRole("link", { name: /^Sequência/ })).toHaveTextContent("0 de 3 atividades");
     expect(screen.getByRole("link", { name: /Diário/ })).toHaveAttribute("href", "/diario");
     expect(screen.getByRole("link", { name: /Vocabulário/ })).toHaveTextContent("0 palavras");
   });

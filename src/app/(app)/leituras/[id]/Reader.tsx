@@ -90,7 +90,7 @@ export function Reader({ reading }: { reading: Reading }) {
 
       {picked && <WordSheet key={picked.word + picked.sentence} picked={picked} onClose={() => setPicked(null)} />}
 
-      {reading.questions.length > 0 && <Questions questions={reading.questions} />}
+      {reading.questions.length > 0 && <Questions questions={reading.questions} readingId={reading.id} />}
     </>
   );
 }
@@ -145,7 +145,7 @@ function WordSheet({ picked, onClose }: { picked: Picked; onClose: () => void })
   );
 }
 
-function Questions({ questions }: { questions: Question[] }) {
+function Questions({ questions, readingId }: { questions: Question[]; readingId: string }) {
   const { t } = usePrefs();
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null));
   const [checked, setChecked] = useState(false);
@@ -194,7 +194,16 @@ function Questions({ questions }: { questions: Question[] }) {
           </button>
         </div>
       ) : (
-        <button type="button" className="btn btn-primary" onClick={() => setChecked(true)} disabled={answers.some((a) => a === null)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setChecked(true);
+            // Finishing the questions counts as today's reading activity.
+            void api("/api/progress/log", { body: { kind: "reading", ref: readingId } }).catch(() => {});
+          }}
+          disabled={answers.some((a) => a === null)}
+        >
           {t.check}
         </button>
       )}

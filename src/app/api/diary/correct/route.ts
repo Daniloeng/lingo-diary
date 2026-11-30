@@ -4,6 +4,7 @@ import { isAIConfigured } from "@/lib/ai";
 import { correctDiary } from "@/lib/ai/features";
 import { isIsoDate, jsonError, MAX_DIARY_LENGTH, readJson, requireUser } from "@/lib/api";
 import { LANG_COOKIE, isLevel, parseLocale } from "@/lib/prefs";
+import { logActivity } from "@/lib/progress-server";
 
 /** Corrects a diary page with the AI and saves the page with the feedback. */
 export async function POST(request: Request) {
@@ -34,5 +35,6 @@ export async function POST(request: Request) {
       { onConflict: "user_id,entry_date" },
     );
   if (error) return jsonError(500, "save_failed");
+  await logActivity(auth.supabase, auth.user.id, "diary", body.date);
   return NextResponse.json(feedback);
 }

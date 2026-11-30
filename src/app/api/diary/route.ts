@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isIsoDate, jsonError, MAX_DIARY_LENGTH, readJson, requireUser } from "@/lib/api";
+import { logActivity } from "@/lib/progress-server";
 
 /** Saves the diary page of one day. */
 export async function PUT(request: Request) {
@@ -27,5 +28,6 @@ export async function PUT(request: Request) {
     .select("id, entry_date, content, feedback, updated_at")
     .single();
   if (error) return jsonError(500, "save_failed");
+  if (body.content.trim()) await logActivity(auth.supabase, auth.user.id, "diary", body.date);
   return NextResponse.json(data);
 }

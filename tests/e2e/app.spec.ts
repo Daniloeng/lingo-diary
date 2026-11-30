@@ -23,7 +23,7 @@ test("home follows the prototype and links to every study area", async ({ page, 
 test("level chosen in the profile shows on home and is saved", async ({ page, seed }) => {
   const user = await seed("ana@example.com", "Ana");
   await signIn(page, "ana@example.com");
-  await page.getByRole("link", { name: /Escolher/ }).click();
+  await page.getByRole("link", { name: /Seu nível/ }).click();
   await expect(page).toHaveURL("/perfil");
   await page.getByRole("button", { name: "B1", exact: true }).click();
   await expect(page.getByRole("button", { name: "B1", exact: true })).toHaveAttribute("aria-pressed", "true");
