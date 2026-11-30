@@ -93,8 +93,29 @@ Abra o endereço da Vercel no celular e entre na conta.
 - **Confirmação de e-mail**: o Supabase envia um link ao criar conta por e-mail. O plano gratuito tem um limite baixo de e-mails por hora; para testes, dá para desligar em **Authentication > Sign In / Providers > Email > Confirm email**.
 - **IA (Fase 2 em diante)**: crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) e/ou no [Groq](https://console.groq.com) (`GROQ_API_KEY`). As chaves ficam só no servidor.
 
+## Testes
+
+Regra do projeto: **cobertura mínima de 80%** (linhas, comandos, funções e ramos) e **todos os testes e2e passando**, em todas as fases. O GitHub Actions (`.github/workflows/ci.yml`) roda tudo a cada PR e a cada push na `main`, e falha se algo quebrar ou se a cobertura cair.
+
+| Tipo | Pasta | Ferramenta | O que cobre |
+| --- | --- | --- | --- |
+| Unitários | `tests/unit` | Vitest + Testing Library | textos PT/EN, preferências, componentes, telas, camada de IA |
+| API | `tests/api` | Vitest | rotas `/auth/callback`, `/auth/signout`, manifesto, proxy |
+| Integração | `tests/integration` | Vitest + Supabase falso em memória | clientes reais do Supabase: cadastro, login, sessão, perfil, Google |
+| E2E | `tests/e2e` | Playwright (celular e computador) | o app de verdade no navegador, de ponta a ponta |
+
+Os testes não usam o seu Supabase: `tests/mocks/supabase-mock.mjs` imita o login e a tabela de perfis em memória.
+
+```bash
+npm test                 # unitários, API e integração
+npm run test:coverage    # o mesmo, com relatório de cobertura (falha abaixo de 80%)
+npx playwright install chromium   # só na primeira vez
+npm run test:e2e         # e2e: faz o build e abre o app no navegador
+```
+
 ## Scripts
 
 - `npm run dev`: servidor de desenvolvimento
 - `npm run build`: build de produção
 - `npm run lint`: ESLint
+- `npm run typecheck`: TypeScript
