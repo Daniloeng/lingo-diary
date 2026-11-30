@@ -65,3 +65,46 @@ test("placement test suggests a level and saves it to the profile", async ({ pag
   await page.getByRole("link", { name: "Voltar" }).click();
   await expect(page.locator(".stat-value").first()).toHaveText("A2");
 });
+
+test("profile: choose the reading voice, remembered on this device", async ({ page, seed }) => {
+  await page.addInitScript(() => {
+    const voices = [
+      { name: "Albert", lang: "en-US", localService: true, default: true, voiceURI: "Albert" },
+      { name: "Samantha", lang: "en-US", localService: true, default: false, voiceURI: "Samantha" },
+      { name: "Luciana", lang: "pt-BR", localService: true, default: false, voiceURI: "Luciana" },
+    ];
+    const spoken: string[] = [];
+    (window as unknown as { __spoken: string[] }).__spoken = spoken;
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        getVoices: () => voices,
+        speak: (u: { voice?: { name: string } }) => spoken.push(u.voice?.name ?? ""),
+        cancel: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
+    });
+    class Utterance {
+      lang = "";
+      rate = 1;
+      voice: unknown = null;
+      constructor(public text: string) {}
+    }
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { configurable: true, value: Utterance });
+  });
+  await seed("ana@example.com", "Ana");
+  await signIn(page, "ana@example.com");
+  await page.goto("/perfil");
+
+  const select = page.getByLabel("Voz da leitura em inglês");
+  await expect(select.locator("option")).toHaveText(["Automática (a mais natural disponível)", "Samantha (en-US)", "Albert (en-US)"]);
+  const spoken = () => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+  // Automatic picks Samantha over the hoarse Albert.
+  await page.getByRole("button", { name: "Ouvir exemplo" }).click();
+  await select.selectOption("Albert");
+  expect(await spoken()).toEqual(["Samantha", "Albert"]);
+
+  await page.reload();
+  await expect(page.getByLabel("Voz da leitura em inglês")).toHaveValue("Albert");
+});

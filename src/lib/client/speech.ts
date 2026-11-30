@@ -32,12 +32,82 @@ export function useBrowserCheck(check: () => boolean) {
 
 export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
+export const VOICE_KEY = "ld-voice";
+
+type Voice = Pick<SpeechSynthesisVoice, "name" | "lang" | "localService">;
+
+/* Novelty and very old voices (mostly macOS) that sound robotic or hoarse. */
+const POOR_VOICES =
+  /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|junior|kathy|organ|pipe organ|princess|ralph|superstar|trinoids|whisper|wobble|zarvox|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const GOOD_VOICES = /natural|neural|premium|enhanced|online|wavenet|studio/i;
+
+export const isEnglishVoice = (voice: Voice) => /^en([-_]|$)/i.test(voice.lang);
+
+/** Higher is better: natural or neural voices first, novelty voices last. */
+export function voiceScore(voice: Voice) {
+  let score = 0;
+  if (GOOD_VOICES.test(voice.name)) score += 50;
+  if (/google/i.test(voice.name)) score += 30;
+  if (/samantha|ava|allison|susan|zoe|evan|nathan|serena|daniel|karen|moira|aria|jenny|guy/i.test(voice.name)) score += 20;
+  if (/^en[-_]us/i.test(voice.lang)) score += 10;
+  else if (/^en[-_]gb/i.test(voice.lang)) score += 5;
+  if (POOR_VOICES.test(voice.name)) score -= 100;
+  return score;
+}
+
+/** English voices, best first. */
+export function rankVoices<V extends Voice>(voices: readonly V[]) {
+  return voices.filter(isEnglishVoice).sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name));
+}
+
+/** The saved voice if it still exists, otherwise the best English voice. */
+export function pickVoice<V extends Voice>(voices: readonly V[], saved: string | null) {
+  const english = rankVoices(voices);
+  return english.find((v) => v.name === saved) ?? english[0] ?? null;
+}
+
+export function getSavedVoice() {
+  try {
+    return window.localStorage.getItem(VOICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveVoice(name: string | null) {
+  try {
+    if (name) window.localStorage.setItem(VOICE_KEY, name);
+    else window.localStorage.removeItem(VOICE_KEY);
+  } catch {
+    // Private mode: the choice just isn't remembered.
+  }
+}
+
+/** The browser's voices; they load late in Chrome, so this listens for changes. */
+export function useVoices() {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  useEffect(() => {
+    if (!canSpeak()) return;
+    const synth = window.speechSynthesis;
+    const load = () => setVoices([...(synth.getVoices?.() ?? [])]);
+    load();
+    synth.addEventListener?.("voiceschanged", load);
+    return () => synth.removeEventListener?.("voiceschanged", load);
+  }, []);
+  return voices;
+}
+
 /** Reads English text aloud. Calls `onEnd` when it finishes or is cancelled. */
-export function speak(text: string, { rate = 0.95, onEnd }: { rate?: number; onEnd?: () => void } = {}) {
+export function speak(
+  text: string,
+  { rate = 0.95, onEnd, voice }: { rate?: number; onEnd?: () => void; voice?: string | null } = {},
+) {
   if (!canSpeak()) return false;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
+  const chosen = pickVoice(window.speechSynthesis.getVoices?.() ?? [], voice === undefined ? getSavedVoice() : voice);
+  if (chosen) utterance.voice = chosen;
+  utterance.lang = chosen?.lang ?? "en-US";
   utterance.rate = rate;
   if (onEnd) {
     utterance.onend = onEnd;

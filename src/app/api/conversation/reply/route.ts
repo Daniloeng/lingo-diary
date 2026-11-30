@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { conversationReply } from "@/lib/ai/features";
 import { jsonError, parseConversation, parseTopic, profileLevel, readJson, requireUser } from "@/lib/api";
 
@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   const level = await profileLevel(auth.supabase, auth.user.id);
   try {
     return NextResponse.json({ reply: await conversationReply(level, topic, messages) });
-  } catch {
+  } catch (error) {
+    logAIFailure("conversation/reply", error);
     return jsonError(502, "ai_failed");
   }
 }

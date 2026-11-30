@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { InstallButton } from "@/components/InstallButton";
 import { usePrefs } from "@/components/PrefsProvider";
+import { VoicePicker } from "@/components/VoicePicker";
 import { LEVELS, type Level } from "@/lib/prefs";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -120,6 +121,8 @@ export function ProfileForm({
           </button>
         </div>
       </div>
+
+      <VoicePicker />
 
       <div className="stack">
         <div className="field" id="level-label">

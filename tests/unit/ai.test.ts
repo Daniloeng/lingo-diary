@@ -48,14 +48,42 @@ describe("Gemini provider", () => {
     expect(body.generationConfig).toEqual({ temperature: 0.1, maxOutputTokens: 50, responseMimeType: "application/json" });
   });
 
-  it("uses defaults and works without a system prompt", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({}));
+  it("uses defaults, works without a system prompt and turns off thinking on 2.5 Flash", async () => {
+    fetchMock.mockResolvedValue(geminiOk("hi"));
     const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]);
-    expect(result.text).toBe("");
+    expect(result.text).toBe("hi");
     expect(result.model).toBe("gemini-2.5-flash");
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.systemInstruction).toBeUndefined();
-    expect(body.generationConfig).toEqual({ temperature: 0.4, maxOutputTokens: 1024 });
+    expect(body.generationConfig).toEqual({
+      temperature: 0.4,
+      maxOutputTokens: 1024,
+      thinkingConfig: { thinkingBudget: 0 },
+    });
+  });
+
+  it("throws when the answer has no text, with the finish reason", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [] } }] }));
+    const error = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]).catch((e) => e);
+    expect(error).toBeInstanceOf(AIError);
+    expect(error.message).toContain("MAX_TOKENS");
+
+    fetchMock.mockResolvedValue(jsonResponse({ promptFeedback: { blockReason: "SAFETY" } }));
+    expect((await createGeminiProvider("key").generate([{ role: "user", content: "x" }]).catch((e) => e)).message).toContain(
+      "SAFETY",
+    );
+
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    expect((await createGeminiProvider("key").generate([{ role: "user", content: "x" }]).catch((e) => e)).message).toContain(
+      "unknown",
+    );
+  });
+
+  it("puts the error detail from Gemini in the message", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ error: { message: "API key not valid" } }, 400));
+    const error = await createGeminiProvider("key").generate(messages).catch((e) => e);
+    expect(error.status).toBe(400);
+    expect(error.message).toContain("API key not valid");
   });
 
   it("joins parts and tolerates parts without text", async () => {
@@ -166,5 +194,17 @@ describe("generate()", () => {
     vi.stubEnv("GROQ_API_KEY", "");
     fetchMock.mockRejectedValue(new TypeError("network down"));
     await expect(generate(messages)).rejects.toThrow("network down");
+  });
+});
+
+describe("logAIFailure()", () => {
+  it("logs the error message, or the raw value", async () => {
+    const { logAIFailure } = await import("@/lib/ai");
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    logAIFailure("readings/generate", new Error("Gemini request failed: 403"));
+    logAIFailure("lookup", "boom");
+    expect(spy).toHaveBeenCalledWith("[ai] readings/generate failed:", "Gemini request failed: 403");
+    expect(spy).toHaveBeenCalledWith("[ai] lookup failed:", "boom");
+    spy.mockRestore();
   });
 });

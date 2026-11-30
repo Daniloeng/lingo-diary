@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { isAIConfigured } from "@/lib/ai";
+import { isAIConfigured, logAIFailure } from "@/lib/ai";
 import { summarizeConversation } from "@/lib/ai/features";
 import { jsonError, parseConversation, parseTopic, profileLevel, readJson, requireUser } from "@/lib/api";
 import { LANG_COOKIE, parseLocale } from "@/lib/prefs";
@@ -22,7 +22,8 @@ export async function POST(request: Request) {
   let summary;
   try {
     summary = await summarizeConversation(level, topic, messages, locale);
-  } catch {
+  } catch (error) {
+    logAIFailure("conversation/finish", error);
     return jsonError(502, "ai_failed");
   }
 

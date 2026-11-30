@@ -32,20 +32,31 @@ export function installSpeech() {
       this.onresult?.({ resultIndex: 0, results: [{ isFinal, 0: { transcript: text } }] });
     }
   }
-  const spoken: { text: string; lang: string; rate: number; onend: (() => void) | null }[] = [];
+  const spoken: { text: string; lang: string; rate: number; voice: unknown; onend: (() => void) | null }[] = [];
   class FakeUtterance {
     lang = "";
+    voice: unknown = null;
     rate = 1;
     onend: (() => void) | null = null;
     onerror: (() => void) | null = null;
     constructor(public text: string) {}
   }
+  const voices: { name: string; lang: string; localService: boolean }[] = [];
+  const listeners = new Set<() => void>();
   const synthesis = {
     speak: vi.fn((u: FakeUtterance) => spoken.push(u)),
     cancel: vi.fn(),
+    getVoices: vi.fn(() => voices),
+    addEventListener: vi.fn((_: string, fn: () => void) => listeners.add(fn)),
+    removeEventListener: vi.fn((_: string, fn: () => void) => listeners.delete(fn)),
+  };
+  /** Simulates the browser loading its voices late. */
+  const setVoices = (list: { name: string; lang: string }[]) => {
+    voices.splice(0, voices.length, ...list.map((v) => ({ localService: true, ...v })));
+    listeners.forEach((fn) => fn());
   };
   vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
   vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
   vi.stubGlobal("speechSynthesis", synthesis);
-  return { recognitions, spoken, synthesis };
+  return { recognitions, spoken, synthesis, setVoices };
 }
