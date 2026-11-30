@@ -148,3 +148,19 @@ describe("VoicePicker", () => {
     expect(screen.queryByLabelText("Voz da leitura em inglês")).toBeNull();
   });
 });
+
+describe("voices that load late", () => {
+  it("uses voices that arrive after the page loaded", async () => {
+    const { warmUpVoices } = await import("@/lib/client/speech");
+    const speech = installSpeech();
+    expect(warmUpVoices()).toEqual([]);
+    speech.setVoices([v("Albert"), v("Samantha")]);
+    speak("Hi");
+    expect(speech.spoken[0].voice).toMatchObject({ name: "Samantha" });
+  });
+
+  it("does nothing without speech support", async () => {
+    const { warmUpVoices } = await import("@/lib/client/speech");
+    expect(warmUpVoices()).toEqual([]);
+  });
+});

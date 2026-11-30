@@ -23,7 +23,7 @@ export function VoicePicker() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack" id="voz">
       <label className="field">
         {t.voiceLabel}
         <select value={selected} onChange={(e) => choose(e.target.value)}>

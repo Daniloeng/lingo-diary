@@ -13,6 +13,7 @@ import {
 } from "react";
 import { getDictionary, type Dictionary, type Locale } from "@/lib/i18n/dictionaries";
 import { LANG_COOKIE, THEME_COOKIE, type Profile, type Theme } from "@/lib/prefs";
+import { warmUpVoices } from "@/lib/client/speech";
 import { createClient } from "@/lib/supabase/client";
 
 type PrefsContextValue = {
@@ -137,6 +138,11 @@ export function PrefsProvider({
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  // Chrome loads speech voices lazily; asking early means the chosen voice is ready on the first "Listen".
+  useEffect(() => {
+    warmUpVoices();
+  }, []);
 
   const value = useMemo<PrefsContextValue>(
     () => ({

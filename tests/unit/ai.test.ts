@@ -45,21 +45,56 @@ describe("Gemini provider", () => {
     const body = JSON.parse(init.body);
     expect(body.systemInstruction.parts[0].text).toBe("You are a teacher.");
     expect(body.contents.map((c: { role: string }) => c.role)).toEqual(["user", "model", "user"]);
-    expect(body.generationConfig).toEqual({ temperature: 0.1, maxOutputTokens: 50, responseMimeType: "application/json" });
+    // Unknown model: no thinking setting, extra room for hidden thinking tokens.
+    expect(body.generationConfig).toEqual({ temperature: 0.1, maxOutputTokens: 50 + 4096, responseMimeType: "application/json" });
   });
 
-  it("uses defaults, works without a system prompt and turns off thinking on 2.5 Flash", async () => {
+  it("uses a current model by default, with low thinking and room for it", async () => {
     fetchMock.mockResolvedValue(geminiOk("hi"));
     const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }]);
     expect(result.text).toBe("hi");
-    expect(result.model).toBe("gemini-2.5-flash");
+    expect(result.model).toBe("gemini-3.8-flash");
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.systemInstruction).toBeUndefined();
     expect(body.generationConfig).toEqual({
       temperature: 0.4,
-      maxOutputTokens: 1024,
-      thinkingConfig: { thinkingBudget: 0 },
+      maxOutputTokens: 1024 + 1024,
+      thinkingConfig: { thinkingLevel: "low" },
     });
+  });
+
+  it("turns thinking off on 2.5 Flash and honours GEMINI_MODEL", async () => {
+    vi.stubEnv("GEMINI_MODEL", "gemini-2.5-flash");
+    fetchMock.mockResolvedValue(geminiOk("hi"));
+    const result = await createGeminiProvider("key").generate([{ role: "user", content: "x" }], { maxTokens: 300 });
+    expect(result.model).toBe("gemini-2.5-flash");
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.generationConfig).toEqual({ temperature: 0.4, maxOutputTokens: 300, thinkingConfig: { thinkingBudget: 0 } });
+  });
+
+  it("moves to the current Flash alias when the model was retired", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { message: "This model is no longer available to new users" } }, 404))
+      .mockResolvedValueOnce(geminiOk("from alias"));
+    const result = await createGeminiProvider("key", "gemini-2.5-flash").generate([{ role: "user", content: "x" }]);
+    expect(result).toEqual({ text: "from alias", provider: "gemini", model: "gemini-flash-latest" });
+    expect(fetchMock.mock.calls[1][0]).toContain("models/gemini-flash-latest:generateContent");
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).generationConfig.thinkingConfig).toBeUndefined();
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining("trying gemini-flash-latest"), expect.stringContaining("no longer"));
+    spy.mockRestore();
+  });
+
+  it("does not retry when the alias itself is the model, or on other errors", async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({}, 404));
+    const error = await createGeminiProvider("key", "gemini-flash-latest").generate(messages).catch((e) => e);
+    expect(error.status).toBe(404);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => jsonResponse({}, 500));
+    expect((await createGeminiProvider("key").generate(messages).catch((e) => e)).status).toBe(500);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("throws when the answer has no text, with the finish reason", async () => {
@@ -80,8 +115,10 @@ describe("Gemini provider", () => {
   });
 
   it("puts the error detail from Gemini in the message", async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ error: { message: "API key not valid" } }, 400));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async () => jsonResponse({ error: { message: "API key not valid" } }, 400));
     const error = await createGeminiProvider("key").generate(messages).catch((e) => e);
+    spy.mockRestore();
     expect(error.status).toBe(400);
     expect(error.message).toContain("API key not valid");
   });
@@ -177,9 +214,13 @@ describe("generate()", () => {
   it("does not hide other errors", async () => {
     vi.stubEnv("GEMINI_API_KEY", "g");
     vi.stubEnv("GROQ_API_KEY", "q");
-    fetchMock.mockResolvedValueOnce(jsonResponse({}, 400));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async () => jsonResponse({}, 400));
     await expect(generate(messages)).rejects.toMatchObject({ status: 400 });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    // Both Gemini models are tried, but Groq is not: a bad request is not a quota problem.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes("generativelanguage"))).toBe(true);
   });
 
   it("throws the last error when every provider fails", async () => {
