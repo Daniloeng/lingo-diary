@@ -106,6 +106,7 @@ describe("Reader", () => {
   it("reads the whole text aloud and stops", async () => {
     const speech = installSpeech();
     renderWithPrefs(<Reader reading={READING} />);
+    expect(screen.getByRole("link", { name: "Trocar voz" })).toHaveAttribute("href", "/perfil#voz");
     await userEvent.click(screen.getByRole("button", { name: "Ouvir texto" }));
     expect(speech.spoken[0].text).toContain("The Test. Maria's train");
     await userEvent.click(screen.getByRole("button", { name: "Parar" }));

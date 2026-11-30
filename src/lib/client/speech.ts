@@ -83,6 +83,29 @@ export function saveVoice(name: string | null) {
   }
 }
 
+/*
+ * Chrome returns no voices until it has loaded them, and fires "voiceschanged"
+ * when they arrive. Without this, the first "Listen" on a page used the
+ * browser's default voice instead of the chosen one.
+ */
+let knownVoices: SpeechSynthesisVoice[] = [];
+let warmedUp = false;
+
+/** Asks the browser to load its voices and remembers them. Safe to call often. */
+export function warmUpVoices() {
+  if (!canSpeak()) return [];
+  const synth = window.speechSynthesis;
+  const read = () => {
+    knownVoices = [...(synth.getVoices?.() ?? [])];
+  };
+  read();
+  if (!warmedUp) {
+    warmedUp = true;
+    synth.addEventListener?.("voiceschanged", read);
+  }
+  return knownVoices;
+}
+
 /** The browser's voices; they load late in Chrome, so this listens for changes. */
 export function useVoices() {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -105,7 +128,7 @@ export function speak(
   if (!canSpeak()) return false;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  const chosen = pickVoice(window.speechSynthesis.getVoices?.() ?? [], voice === undefined ? getSavedVoice() : voice);
+  const chosen = pickVoice(warmUpVoices(), voice === undefined ? getSavedVoice() : voice);
   if (chosen) utterance.voice = chosen;
   utterance.lang = chosen?.lang ?? "en-US";
   utterance.rate = rate;

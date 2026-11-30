@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { usePrefs } from "@/components/PrefsProvider";
@@ -58,6 +59,11 @@ export function Reader({ reading }: { reading: Reading }) {
               <Icon name={playing ? "stop" : "volume"} size={16} strokeWidth={2} />
               {playing ? t.stopListening : t.listenText}
             </button>
+          ) : null}
+          {ttsSupported ? (
+            <Link href="/perfil#voz" className="link-btn small">
+              {t.voiceChange}
+            </Link>
           ) : (
             <span className="small muted">{t.ttsUnsupported}</span>
           )}
