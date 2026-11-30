@@ -1,13 +1,23 @@
 import { AIError, type AIProvider, type ChatMessage, type GenerateOptions } from "./types";
 
 /**
- * Google retires old models for new keys ("no longer available to new users"),
- * and busy models answer 503, so the app tries its default first and then the
- * always-current Flash and Flash-Lite aliases.
+ * Flash-Lite answers fastest and is plenty for learner-level texts, so it goes
+ * first; the bigger Flash models are fallbacks. Aliases follow Google's current
+ * models, so retired names ("no longer available to new users") stop mattering.
  * GEMINI_MODEL in the environment overrides the first one.
  */
-const DEFAULT_MODEL = "gemini-3.8-flash";
-const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+const DEFAULT_MODEL = "gemini-flash-lite-latest";
+const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-3.8-flash"];
+
+/** A busy model can take 30s+ to say so; give up sooner and try the next. */
+const MODEL_TIMEOUT_MS = 15_000;
+/** After a model says it is busy, skip it for a while instead of waiting on it again. */
+const BUSY_FOR_MS = 2 * 60_000;
+const busyUntil = new Map<string, number>();
+
+export function resetBusyModels() {
+  busyUntil.clear();
+}
 
 /**
  * Gemini models think before answering, and those hidden tokens count against
@@ -27,11 +37,12 @@ const THINKING_ROOM = { controlled: 1024, unknown: 4096 };
  * Worth trying the next model: retired (404), a setting it rejects (400), or
  * busy (429 quota, 5xx "high demand"). Each model has its own free quota.
  */
-const shouldTryNext = (status: number) => status === 400 || status === 404 || status === 429 || status >= 500;
+const shouldTryNext = (status: number) => status === 400 || status === 404 || isBusy(status);
+const isBusy = (status: number) => status === 429 || status >= 500;
 
 /** Google Gemini API (free tier available at aistudio.google.com). */
 export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_MODEL || DEFAULT_MODEL): AIProvider {
-  const models = [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
+  const allModels = [model, ...FALLBACK_MODELS.filter((m) => m !== model)];
 
   async function call(name: string, messages: ChatMessage[], options: GenerateOptions) {
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
@@ -45,6 +56,7 @@ export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
         body: JSON.stringify({
           ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
           contents,
@@ -63,10 +75,26 @@ export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_
   return {
     name: "gemini",
     async generate(messages: ChatMessage[], options: GenerateOptions = {}) {
+      const now = Date.now();
+      const ready = allModels.filter((m) => (busyUntil.get(m) ?? 0) <= now);
+      // If every model was busy a moment ago, try them all again anyway.
+      const models = ready.length ? ready : allModels;
       for (const [i, name] of models.entries()) {
-        const res = await call(name, messages, options);
+        let res: Response;
+        try {
+          res = await call(name, messages, options);
+        } catch (error) {
+          if (!(error instanceof Error && error.name === "TimeoutError")) throw error;
+          busyUntil.set(name, Date.now() + BUSY_FOR_MS);
+          if (i < models.length - 1) {
+            console.error(`[ai] gemini ${name} timed out, trying ${models[i + 1]}`);
+            continue;
+          }
+          throw new AIError(`Gemini ${name} timed out`, "gemini", 504);
+        }
         if (!res.ok) {
           const detail = (await res.text().catch(() => "")).slice(0, 300);
+          if (isBusy(res.status)) busyUntil.set(name, Date.now() + BUSY_FOR_MS);
           if (i < models.length - 1 && shouldTryNext(res.status)) {
             console.error(`[ai] gemini ${name} failed (${res.status}), trying ${models[i + 1]}:`, detail);
             continue;

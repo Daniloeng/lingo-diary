@@ -95,7 +95,7 @@ Abra o endereço da Vercel no celular e entre na conta.
 ## Observações
 
 - **Confirmação de e-mail**: o Supabase envia um link ao criar conta por e-mail. O plano gratuito tem um limite baixo de e-mails por hora; para testes, dá para desligar em **Authentication > Sign In / Providers > Email > Confirm email**.
-- **IA (Fase 2 em diante)**: crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) e/ou no [Groq](https://console.groq.com) (`GROQ_API_KEY`) e coloque nas variáveis de ambiente da Vercel. As chaves ficam só no servidor. Sem chave, o app funciona, mas a correção do diário, a geração de leituras, a nota da compreensão no listening e a conversa ficam desligadas, e a tradução ao tocar numa palavra usa o dicionário gratuito (só definição em inglês).
+- **IA (Fase 2 em diante)**: crie uma chave gratuita no [Google AI Studio](https://aistudio.google.com) (`GEMINI_API_KEY`) e/ou no [Groq](https://console.groq.com) (`GROQ_API_KEY`) e coloque nas variáveis de ambiente da Vercel. As chaves ficam só no servidor. Com as duas, o Groq (respostas em cerca de 1 segundo) vai primeiro e o Gemini fica de reserva; no Gemini, o app usa o Flash-Lite e passa para outro modelo se um estiver ocupado. Sem chave, o app funciona, mas a correção do diário, a geração de leituras, a nota da compreensão no listening e a conversa ficam desligadas, e a tradução ao tocar numa palavra usa o dicionário gratuito (só definição em inglês).
 - **Microfone e voz**: o diário e a conversa usam o reconhecimento de voz do navegador (Chrome no Android e no computador, Safari no iPhone). A leitura em voz alta (leituras e áudios do listening) usa as vozes do próprio aparelho.
 
 ## Testes

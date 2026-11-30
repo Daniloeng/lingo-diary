@@ -15,7 +15,8 @@ function configuredProviders(): AIProvider[] {
     gemini: () => (process.env.GEMINI_API_KEY ? createGeminiProvider(process.env.GEMINI_API_KEY) : null),
     groq: () => (process.env.GROQ_API_KEY ? createGroqProvider(process.env.GROQ_API_KEY) : null),
   };
-  const preferred = (process.env.AI_PROVIDER || "gemini").toLowerCase();
+  // Groq answers in about a second, so it goes first when it has a key.
+  const preferred = (process.env.AI_PROVIDER || (process.env.GROQ_API_KEY ? "groq" : "gemini")).toLowerCase();
   const order = [preferred, ...Object.keys(all).filter((k) => k !== preferred)];
   return order.map((k) => all[k]?.()).filter((p): p is AIProvider => Boolean(p));
 }
