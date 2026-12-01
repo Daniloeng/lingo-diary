@@ -48,7 +48,10 @@ export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_
     const system = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const contents = messages
       .filter((m) => m.role !== "system")
-      .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+      .map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content }, ...(m.images ?? []).map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.data } }))],
+      }));
     const thinking = thinkingFor(name);
 
     return fetch(
@@ -74,6 +77,7 @@ export function createGeminiProvider(apiKey: string, model = process.env.GEMINI_
 
   return {
     name: "gemini",
+    vision: true,
     async generate(messages: ChatMessage[], options: GenerateOptions = {}) {
       const now = Date.now();
       const ready = allModels.filter((m) => (busyUntil.get(m) ?? 0) <= now);

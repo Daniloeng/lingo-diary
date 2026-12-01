@@ -199,6 +199,46 @@ describe("Gemini provider", () => {
   });
 });
 
+describe("pictures", () => {
+  const image = { mimeType: "image/jpeg", data: "QUJD" };
+  const withImage = [
+    { role: "system" as const, content: "Describe check." },
+    { role: "user" as const, content: "A cat.", images: [image] },
+  ];
+
+  it("Gemini gets the picture as inline data next to the text", async () => {
+    fetchMock.mockResolvedValue(geminiOk("ok"));
+    const provider = createGeminiProvider("key", "gemini-test");
+    expect(provider.vision).toBe(true);
+    await provider.generate(withImage);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.contents[0].parts).toEqual([{ text: "A cat." }, { inlineData: { mimeType: "image/jpeg", data: "QUJD" } }]);
+  });
+
+  it("Groq gets the text only", async () => {
+    fetchMock.mockResolvedValue(groqOk("ok"));
+    const provider = createGroqProvider("gk");
+    expect(provider.vision).toBeFalsy();
+    await provider.generate(withImage);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1]).toEqual({ role: "user", content: "A cat." });
+  });
+
+  it("generate() sends a picture to Gemini first even when Groq is preferred, then falls back to Groq", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "g");
+    vi.stubEnv("GROQ_API_KEY", "q");
+    vi.stubEnv("AI_PROVIDER", "");
+    vi.stubEnv("GEMINI_MODEL", "gemini-test");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(geminiOk("seen"));
+    expect((await generate(withImage)).provider).toBe("gemini");
+
+    resetBusyModels();
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (url: string) => (url.includes("groq") ? groqOk("text only") : jsonResponse({}, 503)));
+    expect((await generate(withImage)).provider).toBe("groq");
+  });
+});
+
 describe("Groq provider", () => {
   it("sends an OpenAI-style request", async () => {
     fetchMock.mockResolvedValue(groqOk("ok"));

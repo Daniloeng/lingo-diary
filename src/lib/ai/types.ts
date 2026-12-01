@@ -5,9 +5,14 @@
  */
 export type ChatRole = "system" | "user" | "assistant";
 
+/** A picture sent along with a message, base64 encoded. */
+export type ImageInput = { mimeType: string; data: string };
+
 export type ChatMessage = {
   role: ChatRole;
   content: string;
+  /** Pictures for models that can see. Providers without vision get the text only. */
+  images?: ImageInput[];
 };
 
 export type GenerateOptions = {
@@ -26,6 +31,8 @@ export type GenerateResult = {
 
 export interface AIProvider {
   readonly name: string;
+  /** True when the provider can look at `images`. */
+  readonly vision?: boolean;
   generate(messages: ChatMessage[], options?: GenerateOptions): Promise<GenerateResult>;
 }
 

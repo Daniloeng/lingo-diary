@@ -95,6 +95,7 @@ describe("AppHeader", () => {
     ["/flashcards", "Flashcards", "/"],
     ["/progresso", "Progresso", "/"],
     ["/nivelamento", "Teste de nivelamento", "/"],
+    ["/imagens", "Imagens", "/"],
   ])("gives %s a title and a back link", (path, title, back) => {
     nav.pathname = path;
     renderWithPrefs(<AppHeader name="Ana" />);

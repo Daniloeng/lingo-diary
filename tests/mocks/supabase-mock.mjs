@@ -44,6 +44,7 @@ const TABLES = {
   listening_attempts: { defaults: { score: null } },
   conversations: { defaults: { summary: null, messages: [] } },
   study_log: { defaults: {} },
+  describe_attempts: { defaults: { score: null, feedback: null } },
 };
 
 function freshState() {
@@ -92,6 +93,18 @@ function geminiAnswer(system, user) {
       summary: "Boa conversa! Pratique o passado.",
       corrections: user.includes("I go") ? [{ original: "I go", fixed: "I went", explanation: "Use o passado." }] : [],
       newWords: [{ term: "weekend", translation: "fim de semana" }],
+    };
+  }
+  if (system.includes("looked at a picture")) {
+    const wrong = user.includes("dog");
+    return {
+      score: wrong ? 55 : 85,
+      scores: { language: user.includes("is cook") ? 60 : 90, cohesion: 80, coherence: wrong ? 30 : 90 },
+      feedback: wrong ? "Não há cachorro na imagem." : "Boa descrição da cena!",
+      corrected: user.replace("Student's description: ", "").replace("is cook", "is cooking"),
+      corrections: user.includes("is cook") ? [{ original: "is cook", fixed: "is cooking", explanation: "Use o present continuous." }] : [],
+      missed: ["the clock shows seven"],
+      newWords: [{ term: "frying pan", translation: "frigideira" }],
     };
   }
   if (system.includes("listening comprehension")) {
@@ -250,7 +263,7 @@ export function createMockSupabase() {
       const gemini = url.pathname.match(/^\/v1beta\/models\/[^/:]+:generateContent$/);
       if (gemini) {
         const system = json.systemInstruction?.parts?.map((p) => p.text).join("") ?? "";
-        const user = json.contents?.map((c) => c.parts.map((p) => p.text).join("")).join("\n") ?? "";
+        const user = json.contents?.map((c) => c.parts.map((p) => p.text ?? "").join("")).join("\n") ?? "";
         if (user.includes("FAIL_AI")) return send(500, { error: { message: "boom" } });
         const answer = geminiAnswer(system, user);
         const text = typeof answer === "string" ? answer : "```json\n" + JSON.stringify(answer) + "\n```";

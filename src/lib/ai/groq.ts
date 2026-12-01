@@ -12,7 +12,8 @@ export function createGroqProvider(apiKey: string, model = process.env.GROQ_MODE
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model,
-          messages,
+          // Text only: the Llama chat models used here cannot see pictures.
+          messages: messages.map(({ role, content }) => ({ role, content })),
           temperature: options.temperature ?? 0.4,
           max_tokens: options.maxTokens ?? 1024,
           ...(options.json ? { response_format: { type: "json_object" } } : {}),

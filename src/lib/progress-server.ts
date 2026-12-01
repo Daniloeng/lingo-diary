@@ -4,7 +4,7 @@ import type { createClient } from "./supabase/server";
 import { DEFAULT_GOAL, DEFAULT_TZ, computeProgress, dayKey, addDays, isGoal, isTimeZone, TZ_COOKIE } from "./progress";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
-export type ActivityKind = "diary" | "reading" | "listening" | "conversation" | "review" | "placement";
+export type ActivityKind = "diary" | "reading" | "listening" | "conversation" | "review" | "placement" | "describe";
 
 /** Today's date in the person's time zone (from the browser cookie). */
 export async function today() {

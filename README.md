@@ -43,7 +43,7 @@ src/
     client/           microfone e leitura em voz alta (Web Speech API) e chamadas à API
   content/            leituras e áudios de listening por nível, sugestões de tema do diário, teste de nivelamento
   proxy.ts            renova a sessão e protege as telas com login
-supabase/migrations/  SQL do banco (0001 perfis; 0002 diário, vocabulário e leituras; 0003 listening e conversas; 0004 flashcards, meta e atividades)
+supabase/migrations/  SQL do banco (0001 perfis; 0002 diário, vocabulário e leituras; 0003 listening e conversas; 0004 flashcards, meta e atividades; 0005 descrever imagens)
 ```
 
 Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. O fuso horário do aparelho também vai num cookie, para a sequência de dias e a meta diária contarem o seu dia, não o do servidor. Ao entrar em outro aparelho, as escolhas da conta são aplicadas.
@@ -53,7 +53,7 @@ Idioma e tema ficam salvos no aparelho (cookie) e no perfil da conta. O fuso hor
 ### 1. Supabase
 
 1. Crie uma conta em [supabase.com](https://supabase.com) e clique em **New project** (plano Free). Guarde a senha do banco.
-2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**. Repita, em ordem, com [`0002_diary_vocabulary_readings.sql`](supabase/migrations/0002_diary_vocabulary_readings.sql) , [`0003_listening_conversations.sql`](supabase/migrations/0003_listening_conversations.sql) e [`0004_flashcards_progress.sql`](supabase/migrations/0004_flashcards_progress.sql).
+2. Em **SQL Editor > New query**, cole o conteúdo de [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql) e clique em **Run**. Repita, em ordem, com [`0002_diary_vocabulary_readings.sql`](supabase/migrations/0002_diary_vocabulary_readings.sql) , [`0003_listening_conversations.sql`](supabase/migrations/0003_listening_conversations.sql), [`0004_flashcards_progress.sql`](supabase/migrations/0004_flashcards_progress.sql) e [`0005_describe_images.sql`](supabase/migrations/0005_describe_images.sql).
 3. Em **Project Settings > API** (ou **Connect**), copie:
    - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public** (ou **publishable**) key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`

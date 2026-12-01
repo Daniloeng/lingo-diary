@@ -20,6 +20,7 @@ const PATHS = {
   sparkle: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4",
   words: "M4 6h10M4 12h16M4 18h7M17 15l2 2 3-4",
   chevron: "M9 5l7 7-7 7",
+  image: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5a1.5 1.5 0 1 0 0 .1",
   google: "",
 } as const;
 

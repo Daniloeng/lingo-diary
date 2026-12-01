@@ -9,7 +9,7 @@ import { MODULES } from "./modules";
 
 /** Where the back arrow goes on pages that are not in the bottom navigation. */
 function backHref(pathname: string) {
-  if (["/perfil", "/vocabulario", "/flashcards", "/progresso", "/nivelamento"].some((p) => pathname.startsWith(p))) return "/";
+  if (["/perfil", "/vocabulario", "/flashcards", "/progresso", "/nivelamento", "/imagens"].some((p) => pathname.startsWith(p))) return "/";
   if (/^\/leituras\/.+/.test(pathname)) return "/leituras";
   if (/^\/conversa\/.+/.test(pathname)) return "/conversa";
   return null;
@@ -34,7 +34,9 @@ export function AppHeader({ name }: { name: string }) {
             ? t.progress
             : pathname.startsWith("/nivelamento")
               ? t.placement
-              : mod
+              : pathname.startsWith("/imagens")
+                ? t.describeTitle
+                : mod
           ? t[mod.key]
           : t.appName;
   const initial = (name || "?").trim().charAt(0).toUpperCase();

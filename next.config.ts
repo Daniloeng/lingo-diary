@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The describe-images check reads the picture from disk to show it to the AI.
+  outputFileTracingIncludes: {
+    "/api/describe/check": ["./public/images/describe/**/*"],
+  },
   async headers() {
     return [
       {

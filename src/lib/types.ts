@@ -86,3 +86,18 @@ export type Conversation = {
   summary: ConversationSummary | null;
   created_at: string;
 };
+
+/** The three things checked in a picture description, 0-100 each. */
+export type DescriptionScores = { language: number; cohesion: number; coherence: number };
+
+/** What the AI says about a description of a picture. */
+export type DescriptionFeedback = {
+  score: number;
+  scores: DescriptionScores;
+  feedback: string;
+  corrected: string;
+  corrections: Correction[];
+  /** Things in the picture the student could have mentioned. */
+  missed: string[];
+  newWords: NewWord[];
+};

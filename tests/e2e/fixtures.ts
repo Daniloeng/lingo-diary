@@ -30,7 +30,7 @@ export async function profiles(page: Page) {
 
 export async function tables(page: Page) {
   const res = await page.request.get(`${SUPABASE}/__tables`);
-  return (await res.json()) as Record<"diary_entries" | "vocabulary" | "readings" | "listening_attempts" | "conversations" | "study_log", Array<Record<string, unknown>>>;
+  return (await res.json()) as Record<"diary_entries" | "vocabulary" | "readings" | "listening_attempts" | "describe_attempts" | "conversations" | "study_log", Array<Record<string, unknown>>>;
 }
 
 export async function addRows(page: Page, table: string, rows: Array<Record<string, unknown>>) {
